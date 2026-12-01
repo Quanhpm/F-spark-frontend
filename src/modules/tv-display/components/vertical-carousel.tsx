@@ -1,6 +1,5 @@
 "use client";
 
-import { animate, useReducedMotion } from "motion/react";
 import type {
   CSSProperties,
   KeyboardEvent,
@@ -34,7 +33,6 @@ type VerticalCarouselProps<T extends CarouselItem> = {
     selectItem: () => void,
   ) => ReactNode;
   resetKey?: string;
-  transitionDurationMs?: number;
 };
 
 // After a viewer scrolls by hand, wait this long before gliding on by itself.
@@ -75,12 +73,10 @@ export function VerticalCarousel<T extends CarouselItem>({
   paused = false,
   renderItem,
   resetKey = "",
-  transitionDurationMs = 600,
 }: VerticalCarouselProps<T>) {
   const [anchorIndex, setAnchorIndex] = useState(0);
   const anchorIndexRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
-  const autoAnimationRef = useRef<{ stop: () => void } | null>(null);
   const driftFrameRef = useRef<number | null>(null);
   const hasMoreItemsRef = useRef(hasMoreItems);
   const itemCountRef = useRef(items.length);
@@ -92,7 +88,6 @@ export function VerticalCarousel<T extends CarouselItem>({
   const touchStartPositionRef = useRef(0);
   const touchStartYRef = useRef<number | null>(null);
   const velocityRef = useRef(0);
-  const shouldReduceMotion = useReducedMotion();
   const slotOffsets = getSlotOffsets(items.length);
   const activeIndex = modulo(anchorIndex, items.length);
   const canAutoScroll =
@@ -120,8 +115,6 @@ export function VerticalCarousel<T extends CarouselItem>({
   );
 
   const stopMomentum = useCallback(() => {
-    autoAnimationRef.current?.stop();
-    autoAnimationRef.current = null;
     if (animationFrameRef.current !== null) {
       window.cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -145,66 +138,6 @@ export function VerticalCarousel<T extends CarouselItem>({
     },
     [applySlotStyles],
   );
-
-  const setActivePosition = useCallback(
-    (nextIndex: number) => {
-      stopMomentum();
-      positionRef.current = nextIndex;
-      anchorIndexRef.current = nextIndex;
-      setAnchorIndex(nextIndex);
-      applySlotStyles(nextIndex, nextIndex);
-    },
-    [applySlotStyles, stopMomentum],
-  );
-
-  const animateToPosition = useCallback(
-    (nextIndex: number, durationMs: number) => {
-      if (shouldReduceMotion) {
-        setActivePosition(nextIndex);
-        return;
-      }
-
-      stopMomentum();
-      const startPosition = positionRef.current;
-      setSlotsWillChange("transform, opacity");
-
-      autoAnimationRef.current = animate(startPosition, nextIndex, {
-        duration: durationMs / 1_000,
-        ease: [0.22, 1, 0.36, 1],
-        onComplete: () => {
-          autoAnimationRef.current = null;
-          positionRef.current = nextIndex;
-          anchorIndexRef.current = nextIndex;
-          setAnchorIndex(nextIndex);
-          applySlotStyles(nextIndex, nextIndex);
-          setSlotsWillChange("");
-        },
-        onUpdate: updatePosition,
-        type: "tween",
-      });
-    },
-    [
-      applySlotStyles,
-      setActivePosition,
-      setSlotsWillChange,
-      shouldReduceMotion,
-      stopMomentum,
-      updatePosition,
-    ],
-  );
-
-  const advanceAutomatically = useCallback(() => {
-    const itemCount = itemCountRef.current;
-    if (itemCount <= 1) return;
-
-    const currentIndex = modulo(anchorIndexRef.current, itemCount);
-    if (hasMoreItemsRef.current && currentIndex === itemCount - 1) return;
-
-    animateToPosition(
-      anchorIndexRef.current + 1,
-      transitionDurationMs,
-    );
-  }, [animateToPosition, transitionDurationMs]);
 
   function startMomentum() {
     if (animationFrameRef.current !== null || items.length <= 1) return;
@@ -302,14 +235,6 @@ export function VerticalCarousel<T extends CarouselItem>({
       animationFrameRef.current === null &&
       touchStartYRef.current === null;
 
-    // Viewers who ask for less motion get one card at a time instead of a glide.
-    if (shouldReduceMotion) {
-      const timer = window.setInterval(() => {
-        if (isIdle(performance.now())) advanceAutomatically();
-      }, autoScrollMsPerCard);
-      return () => window.clearInterval(timer);
-    }
-
     let lastFrameAt = performance.now();
     function glide(now: number) {
       const elapsed = Math.min(Math.max(now - lastFrameAt, 0), 100);
@@ -345,11 +270,9 @@ export function VerticalCarousel<T extends CarouselItem>({
       setSlotsWillChange("");
     };
   }, [
-    advanceAutomatically,
     autoScrollMsPerCard,
     canAutoScroll,
     setSlotsWillChange,
-    shouldReduceMotion,
     updatePosition,
   ]);
 
@@ -362,9 +285,6 @@ export function VerticalCarousel<T extends CarouselItem>({
 
     event.preventDefault();
     markManualInteraction();
-    if (autoAnimationRef.current !== null) {
-      stopMomentum();
-    }
     const pixelDelta =
       event.deltaMode === 1
         ? event.deltaY * 16
@@ -378,16 +298,10 @@ export function VerticalCarousel<T extends CarouselItem>({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       markManualInteraction();
-      if (autoAnimationRef.current !== null) {
-        stopMomentum();
-      }
       addVelocity(0.12);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       markManualInteraction();
-      if (autoAnimationRef.current !== null) {
-        stopMomentum();
-      }
       addVelocity(-0.12);
     } else if (
       (event.key === "Enter" || event.key === " ") &&
