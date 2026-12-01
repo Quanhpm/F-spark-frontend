@@ -11,7 +11,7 @@ import { RecruitmentDisplayColumn } from "./recruitment-display-column";
 import { TvDisplayHeader } from "./tv-display-header";
 
 const PREFETCH_THRESHOLD = 5;
-// Both columns glide continuously, one card every 10 seconds.
+// Each card rests for 10 seconds, then both columns slide on to the next one.
 const AUTO_SCROLL_MS_PER_CARD = 10_000;
 
 export function TvDisplayPage() {

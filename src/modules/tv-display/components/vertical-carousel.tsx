@@ -18,7 +18,7 @@ import {
 type CarouselItem = { id: string };
 
 type VerticalCarouselProps<T extends CarouselItem> = {
-  /** Milliseconds the carousel takes to glide one card forward; omit to stay still. */
+  /** Milliseconds each card rests before sliding to the next; omit to stay still. */
   autoScrollMsPerCard?: number;
   emptyState: ReactNode;
   hasMoreItems?: boolean;
@@ -35,8 +35,8 @@ type VerticalCarouselProps<T extends CarouselItem> = {
   resetKey?: string;
 };
 
-// After a viewer scrolls by hand, wait this long before gliding on by itself.
-const MANUAL_IDLE_MS = 3_000;
+// How long the slide from one card to the next takes.
+const SLIDE_DURATION_MS = 900;
 const FIVE_SLOT_OFFSETS = [-2, -1, 0, 1, 2] as const;
 const THREE_SLOT_OFFSETS = [-1, 0, 1] as const;
 const ONE_SLOT_OFFSET = [0] as const;
@@ -77,12 +77,12 @@ export function VerticalCarousel<T extends CarouselItem>({
   const [anchorIndex, setAnchorIndex] = useState(0);
   const anchorIndexRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
-  const driftFrameRef = useRef<number | null>(null);
   const hasMoreItemsRef = useRef(hasMoreItems);
   const itemCountRef = useRef(items.length);
-  const lastManualAtRef = useRef(Number.NEGATIVE_INFINITY);
   const positionRef = useRef(0);
   const previousItemsRef = useRef(items);
+  const restStartedAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const slideFrameRef = useRef<number | null>(null);
   const previousResetKeyRef = useRef(resetKey);
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const touchStartPositionRef = useRef(0);
@@ -115,6 +115,10 @@ export function VerticalCarousel<T extends CarouselItem>({
   );
 
   const stopMomentum = useCallback(() => {
+    if (slideFrameRef.current !== null) {
+      window.cancelAnimationFrame(slideFrameRef.current);
+      slideFrameRef.current = null;
+    }
     if (animationFrameRef.current !== null) {
       window.cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -230,54 +234,50 @@ export function VerticalCarousel<T extends CarouselItem>({
   useEffect(() => {
     if (!canAutoScroll || !autoScrollMsPerCard) return;
 
-    const isIdle = (now: number) =>
-      now - lastManualAtRef.current >= MANUAL_IDLE_MS &&
-      animationFrameRef.current === null &&
-      touchStartYRef.current === null;
+    // Each card rests for the full interval, counted again after a slide or a manual scroll.
+    restStartedAtRef.current = performance.now();
 
-    let lastFrameAt = performance.now();
-    function glide(now: number) {
-      const elapsed = Math.min(Math.max(now - lastFrameAt, 0), 100);
-      lastFrameAt = now;
-
-      if (isIdle(now) && autoScrollMsPerCard) {
-        const current = positionRef.current;
-        let next = current + elapsed / autoScrollMsPerCard;
-        const itemCount = itemCountRef.current;
-        // While the next page is still loading, rest on the last loaded card.
-        if (hasMoreItemsRef.current && current >= 0) {
-          const lastCard =
-            Math.floor(current / itemCount) * itemCount + itemCount - 1;
-          next = Math.min(next, Math.max(current, lastCard));
-        }
-        if (next !== current) {
-          if (slotRefs.current[0]?.style.willChange === "") {
-            setSlotsWillChange("transform, opacity");
-          }
-          updatePosition(next);
-        }
+    function slideToNextCard() {
+      const itemCount = itemCountRef.current;
+      const from = positionRef.current;
+      const target = Math.round(from) + 1;
+      // While the next page is still loading, rest on the last loaded card.
+      if (hasMoreItemsRef.current && modulo(Math.round(from), itemCount) === itemCount - 1) {
+        return;
       }
 
-      driftFrameRef.current = window.requestAnimationFrame(glide);
+      const startedAt = performance.now();
+      setSlotsWillChange("transform, opacity");
+      function step(now: number) {
+        const progress = Math.min(1, Math.max(0, now - startedAt) / SLIDE_DURATION_MS);
+        const eased = 1 - (1 - progress) ** 3;
+        updatePosition(from + (target - from) * eased);
+        if (progress < 1) {
+          slideFrameRef.current = window.requestAnimationFrame(step);
+          return;
+        }
+        slideFrameRef.current = null;
+        restStartedAtRef.current = performance.now();
+        setSlotsWillChange("");
+      }
+      slideFrameRef.current = window.requestAnimationFrame(step);
     }
 
-    driftFrameRef.current = window.requestAnimationFrame(glide);
-    return () => {
-      if (driftFrameRef.current !== null) {
-        window.cancelAnimationFrame(driftFrameRef.current);
-        driftFrameRef.current = null;
+    const timer = window.setInterval(() => {
+      const busy =
+        slideFrameRef.current !== null ||
+        animationFrameRef.current !== null ||
+        touchStartYRef.current !== null;
+      if (!busy && performance.now() - restStartedAtRef.current >= autoScrollMsPerCard) {
+        slideToNextCard();
       }
-      setSlotsWillChange("");
-    };
-  }, [
-    autoScrollMsPerCard,
-    canAutoScroll,
-    setSlotsWillChange,
-    updatePosition,
-  ]);
+    }, 200);
+
+    return () => window.clearInterval(timer);
+  }, [autoScrollMsPerCard, canAutoScroll, setSlotsWillChange, updatePosition]);
 
   function markManualInteraction() {
-    lastManualAtRef.current = performance.now();
+    restStartedAtRef.current = performance.now();
   }
 
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
