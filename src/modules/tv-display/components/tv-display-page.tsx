@@ -4,16 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EmptyState, LoadingState } from "@/shared/components";
 
-import {
-  useSynchronizedCarousels,
-  useTvDisplay,
-} from "../hooks";
+import { useShowcasePaused, useTvDisplay } from "../hooks";
 import { GroupDetailDialog } from "./group-detail-dialog";
 import { ProjectDisplayColumn } from "./project-display-column";
 import { RecruitmentDisplayColumn } from "./recruitment-display-column";
 import { TvDisplayHeader } from "./tv-display-header";
 
 const PREFETCH_THRESHOLD = 5;
+// Both columns glide continuously, one card every 10 seconds.
+const AUTO_SCROLL_MS_PER_CARD = 10_000;
 
 export function TvDisplayPage() {
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
@@ -31,13 +30,7 @@ export function TvDisplayPage() {
     hasNextPage: hasNextRecruitmentsPage,
     isFetchingNextPage: isFetchingNextRecruitmentsPage,
   } = displayQuery.recruitmentQuery;
-  const carouselSync = useSynchronizedCarousels({
-    dialogOpen: selectedGroupId !== null,
-    hasNextProjectsPage: Boolean(hasNextProjectsPage),
-    hasNextRecruitmentsPage: Boolean(hasNextRecruitmentsPage),
-    projectCount: projects.length,
-    recruitmentCount: recruitments.length,
-  });
+  const carouselsPaused = useShowcasePaused(selectedGroupId !== null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -121,7 +114,7 @@ export function TvDisplayPage() {
       <main className="fixed inset-0 z-40 grid place-items-center bg-background p-6">
         <EmptyState
           className="w-[min(520px,100%)]"
-          description="TV Display sẽ tự hiển thị lại khi Admin mở học kỳ mới."
+          description="Project Showcase sẽ tự hiển thị lại khi Admin mở học kỳ mới."
           title="Không có học kỳ đang hoạt động"
         />
       </main>
@@ -135,32 +128,22 @@ export function TvDisplayPage() {
 
         <div className="grid min-h-0 grid-cols-2 max-[760px]:grid-cols-1">
           <ProjectDisplayColumn
-            advanceSignal={carouselSync.advanceSignal}
-            cancelAnimationSignal={carouselSync.cancelAnimationSignal}
+            autoScrollMsPerCard={AUTO_SCROLL_MS_PER_CARD}
             hasMoreItems={Boolean(hasNextProjectsPage)}
-            ignoreCancelAnimation={carouselSync.ignoreProjectCancel}
             items={projects}
-            onActiveIndexChange={carouselSync.setProjectActiveIndex}
             onApproachingEnd={handleProjectsApproachingEnd}
-            onManualInteraction={carouselSync.handleProjectManualInteraction}
             onSelect={(item) => setSelectedGroupId(item.groupId)}
-            paused={carouselSync.carouselsPaused}
+            paused={carouselsPaused}
             totalProjects={data.totalProjects}
           />
 
           <RecruitmentDisplayColumn
-            advanceSignal={carouselSync.advanceSignal}
-            cancelAnimationSignal={carouselSync.cancelAnimationSignal}
+            autoScrollMsPerCard={AUTO_SCROLL_MS_PER_CARD}
             hasMoreItems={Boolean(hasNextRecruitmentsPage)}
-            ignoreCancelAnimation={carouselSync.ignoreRecruitmentCancel}
             items={recruitments}
-            onActiveIndexChange={carouselSync.setRecruitmentActiveIndex}
             onApproachingEnd={handleRecruitmentsApproachingEnd}
-            onManualInteraction={
-              carouselSync.handleRecruitmentManualInteraction
-            }
             onSelect={(item) => setSelectedGroupId(item.groupId)}
-            paused={carouselSync.carouselsPaused}
+            paused={carouselsPaused}
             totalRecruitments={data.totalRecruitments}
           />
         </div>

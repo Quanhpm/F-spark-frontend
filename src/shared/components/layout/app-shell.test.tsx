@@ -110,7 +110,7 @@ describe("AppShell route guard", () => {
     expect(
       screen.getByRole("link", { name: "Open profile for admin@fspark.com" }),
     ).toHaveAttribute("href", "/admin/profile");
-    expect(screen.getByText("Version 19")).toBeInTheDocument();
+    expect(screen.getByText("Version 20")).toBeInTheDocument();
   });
 
   it("keeps only one admin navigation group open", () => {
@@ -149,7 +149,7 @@ describe("AppShell route guard", () => {
     expect(screen.queryByRole("link", { name: "Meeting evidence" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Imports" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Backups" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "TV Display" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Project Showcase" })).toBeInTheDocument();
   });
 
   it("starts with every admin group collapsed on the dashboard", () => {
@@ -211,7 +211,7 @@ describe("AppShell route guard", () => {
     render(<AppShell role="STUDENT">Student content</AppShell>);
 
     expect(screen.getByText("Student content")).toBeInTheDocument();
-    expect(screen.queryByText("Version 19")).not.toBeInTheDocument();
+    expect(screen.queryByText("Version 20")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
       "href",
       "/student/notifications",

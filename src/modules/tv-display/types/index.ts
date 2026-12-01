@@ -47,6 +47,7 @@ export type TvShowcaseRecruitmentDto = {
   groupNo: string;
   instructorName: string | null;
   leader: TvShowcaseLeaderDto | null;
+  memberCount: number;
   positions: TvShowcaseRecruitmentPositionDto[];
   projectName: string;
   totalOpenings: number;
@@ -97,6 +98,7 @@ export type RecruitmentDisplayItem = {
   groupName: string;
   id: string;
   leaderName: string;
+  memberCount: number;
   positions: TvShowcaseRecruitmentPositionDto[];
   projectName: string;
   totalOpenings: number;

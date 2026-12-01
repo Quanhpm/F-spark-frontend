@@ -7,28 +7,20 @@ import { RecruitmentCard } from "./recruitment-card";
 import { VerticalCarousel } from "./vertical-carousel";
 
 type RecruitmentDisplayColumnProps = {
-  advanceSignal: number;
-  cancelAnimationSignal: number;
+  autoScrollMsPerCard: number;
   hasMoreItems: boolean;
-  ignoreCancelAnimation: boolean;
   items: RecruitmentDisplayItem[];
-  onActiveIndexChange: (activeIndex: number) => void;
   onApproachingEnd: (activeIndex: number) => void;
-  onManualInteraction: () => void;
   onSelect: (item: RecruitmentDisplayItem) => void;
   paused: boolean;
   totalRecruitments: number;
 };
 
 export function RecruitmentDisplayColumn({
-  advanceSignal,
-  cancelAnimationSignal,
+  autoScrollMsPerCard,
   hasMoreItems,
-  ignoreCancelAnimation,
   items,
-  onActiveIndexChange,
   onApproachingEnd,
-  onManualInteraction,
   onSelect,
   paused,
   totalRecruitments,
@@ -53,8 +45,7 @@ export function RecruitmentDisplayColumn({
       </div>
 
       <VerticalCarousel
-        advanceSignal={advanceSignal}
-        cancelAnimationSignal={cancelAnimationSignal}
+        autoScrollMsPerCard={autoScrollMsPerCard}
         emptyState={
           <EmptyState
             className="h-full border-0 bg-transparent shadow-none"
@@ -63,12 +54,9 @@ export function RecruitmentDisplayColumn({
           />
         }
         hasMoreItems={hasMoreItems}
-        ignoreCancelAnimation={ignoreCancelAnimation}
         items={items}
         label="Danh sách tuyển thành viên. Cuộn lên hoặc xuống để chuyển dự án."
-        onActiveIndexChange={onActiveIndexChange}
         onApproachingEnd={onApproachingEnd}
-        onManualInteraction={onManualInteraction}
         onSelect={onSelect}
         paused={paused}
         renderItem={(item, active, selectItem) => (

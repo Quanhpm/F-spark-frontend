@@ -269,7 +269,7 @@ function CloseTermModal({ onClose, term }: CloseTermModalProps) {
     >
       <p className="m-0">
         Closing this term makes every student group in {term.code} read-only
-        and removes it from TV Display. This action cannot be undone from the frontend.
+        and removes it from Project Showcase. This action cannot be undone from the frontend.
       </p>
       <p className="m-0 text-muted">
         Closing the term does not open or close feedback. Use{" "}

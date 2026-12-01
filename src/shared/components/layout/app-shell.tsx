@@ -71,7 +71,7 @@ type AdminNavGroup = {
   label: string;
 };
 
-const ADMIN_VERSION_LABEL = "Version 19" as const;
+const ADMIN_VERSION_LABEL = "Version 20" as const;
 
 function AdminVersionBadge() {
   return (
@@ -117,7 +117,7 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { href: "/admin/imports", icon: Database, label: "Imports" },
       { href: "/admin/backups", icon: Database, label: "Backups" },
-      { href: "/admin/tv-display", icon: MonitorUp, label: "TV Display" },
+      { href: "/admin/tv-display", icon: MonitorUp, label: "Project Showcase" },
       { href: "/admin/features", icon: ToggleRight, label: "Feature toggles" },
     ],
     label: "System",

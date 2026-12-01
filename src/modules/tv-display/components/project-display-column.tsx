@@ -7,28 +7,20 @@ import { ProjectCard } from "./project-card";
 import { VerticalCarousel } from "./vertical-carousel";
 
 type ProjectDisplayColumnProps = {
-  advanceSignal: number;
-  cancelAnimationSignal: number;
+  autoScrollMsPerCard: number;
   hasMoreItems: boolean;
-  ignoreCancelAnimation: boolean;
   items: ProjectDisplayItem[];
-  onActiveIndexChange: (activeIndex: number) => void;
   onApproachingEnd: (activeIndex: number) => void;
-  onManualInteraction: () => void;
   onSelect: (item: ProjectDisplayItem) => void;
   paused: boolean;
   totalProjects: number;
 };
 
 export function ProjectDisplayColumn({
-  advanceSignal,
-  cancelAnimationSignal,
+  autoScrollMsPerCard,
   hasMoreItems,
-  ignoreCancelAnimation,
   items,
-  onActiveIndexChange,
   onApproachingEnd,
-  onManualInteraction,
   onSelect,
   paused,
   totalProjects,
@@ -53,8 +45,7 @@ export function ProjectDisplayColumn({
       </div>
 
       <VerticalCarousel
-        advanceSignal={advanceSignal}
-        cancelAnimationSignal={cancelAnimationSignal}
+        autoScrollMsPerCard={autoScrollMsPerCard}
         emptyState={
           <EmptyState
             className="h-full border-0 bg-transparent shadow-none"
@@ -63,12 +54,9 @@ export function ProjectDisplayColumn({
           />
         }
         hasMoreItems={hasMoreItems}
-        ignoreCancelAnimation={ignoreCancelAnimation}
         items={items}
         label="Danh sách tiến độ dự án. Cuộn lên hoặc xuống để chuyển dự án."
-        onActiveIndexChange={onActiveIndexChange}
         onApproachingEnd={onApproachingEnd}
-        onManualInteraction={onManualInteraction}
         onSelect={onSelect}
         paused={paused}
         renderItem={(item, active, selectItem) => (

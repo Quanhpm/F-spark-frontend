@@ -19,16 +19,13 @@ import {
 type CarouselItem = { id: string };
 
 type VerticalCarouselProps<T extends CarouselItem> = {
-  advanceSignal?: number;
-  cancelAnimationSignal?: number;
+  /** Milliseconds the carousel takes to glide one card forward; omit to stay still. */
+  autoScrollMsPerCard?: number;
   emptyState: ReactNode;
   hasMoreItems?: boolean;
-  ignoreCancelAnimation?: boolean;
   items: T[];
   label: string;
-  onActiveIndexChange?: (activeIndex: number) => void;
   onApproachingEnd?: (activeIndex: number) => void;
-  onManualInteraction?: () => void;
   onSelect: (item: T) => void;
   paused?: boolean;
   renderItem: (
@@ -40,6 +37,8 @@ type VerticalCarouselProps<T extends CarouselItem> = {
   transitionDurationMs?: number;
 };
 
+// After a viewer scrolls by hand, wait this long before gliding on by itself.
+const MANUAL_IDLE_MS = 3_000;
 const FIVE_SLOT_OFFSETS = [-2, -1, 0, 1, 2] as const;
 const THREE_SLOT_OFFSETS = [-1, 0, 1] as const;
 const ONE_SLOT_OFFSET = [0] as const;
@@ -66,16 +65,12 @@ function getItemStyle(distance: number): CSSProperties {
 }
 
 export function VerticalCarousel<T extends CarouselItem>({
-  advanceSignal,
-  cancelAnimationSignal,
+  autoScrollMsPerCard,
   emptyState,
   hasMoreItems = false,
-  ignoreCancelAnimation = false,
   items,
   label,
-  onActiveIndexChange,
   onApproachingEnd,
-  onManualInteraction,
   onSelect,
   paused = false,
   renderItem,
@@ -86,11 +81,11 @@ export function VerticalCarousel<T extends CarouselItem>({
   const anchorIndexRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
   const autoAnimationRef = useRef<{ stop: () => void } | null>(null);
+  const driftFrameRef = useRef<number | null>(null);
   const hasMoreItemsRef = useRef(hasMoreItems);
   const itemCountRef = useRef(items.length);
+  const lastManualAtRef = useRef(Number.NEGATIVE_INFINITY);
   const positionRef = useRef(0);
-  const previousAdvanceSignalRef = useRef(advanceSignal);
-  const previousCancelAnimationSignalRef = useRef(cancelAnimationSignal);
   const previousItemsRef = useRef(items);
   const previousResetKeyRef = useRef(resetKey);
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -100,7 +95,8 @@ export function VerticalCarousel<T extends CarouselItem>({
   const shouldReduceMotion = useReducedMotion();
   const slotOffsets = getSlotOffsets(items.length);
   const activeIndex = modulo(anchorIndex, items.length);
-  const canAutoAdvance = items.length > 1;
+  const canAutoScroll =
+    Boolean(autoScrollMsPerCard) && !paused && items.length > 1;
 
   const setSlotsWillChange = useCallback((value: string) => {
     slotRefs.current.forEach((slot) => {
@@ -299,38 +295,73 @@ export function VerticalCarousel<T extends CarouselItem>({
   }, [activeIndex, items.length, onApproachingEnd]);
 
   useEffect(() => {
-    if (items.length === 0 || !onActiveIndexChange) return;
-    onActiveIndexChange(activeIndex);
-  }, [activeIndex, items.length, onActiveIndexChange]);
+    if (!canAutoScroll || !autoScrollMsPerCard) return;
 
-  useEffect(() => {
-    if (previousAdvanceSignalRef.current === advanceSignal) return;
-    previousAdvanceSignalRef.current = advanceSignal;
-    if (paused || !canAutoAdvance) return;
-    advanceAutomatically();
-  }, [advanceAutomatically, advanceSignal, canAutoAdvance, paused]);
+    const isIdle = (now: number) =>
+      now - lastManualAtRef.current >= MANUAL_IDLE_MS &&
+      animationFrameRef.current === null &&
+      touchStartYRef.current === null;
 
-  useEffect(() => {
-    if (
-      previousCancelAnimationSignalRef.current === cancelAnimationSignal
-    ) {
-      return;
+    // Viewers who ask for less motion get one card at a time instead of a glide.
+    if (shouldReduceMotion) {
+      const timer = window.setInterval(() => {
+        if (isIdle(performance.now())) advanceAutomatically();
+      }, autoScrollMsPerCard);
+      return () => window.clearInterval(timer);
     }
-    previousCancelAnimationSignalRef.current = cancelAnimationSignal;
-    if (ignoreCancelAnimation) return;
 
-    setActivePosition(anchorIndexRef.current);
+    let lastFrameAt = performance.now();
+    function glide(now: number) {
+      const elapsed = Math.min(Math.max(now - lastFrameAt, 0), 100);
+      lastFrameAt = now;
+
+      if (isIdle(now) && autoScrollMsPerCard) {
+        const current = positionRef.current;
+        let next = current + elapsed / autoScrollMsPerCard;
+        const itemCount = itemCountRef.current;
+        // While the next page is still loading, rest on the last loaded card.
+        if (hasMoreItemsRef.current && current >= 0) {
+          const lastCard =
+            Math.floor(current / itemCount) * itemCount + itemCount - 1;
+          next = Math.min(next, Math.max(current, lastCard));
+        }
+        if (next !== current) {
+          if (slotRefs.current[0]?.style.willChange === "") {
+            setSlotsWillChange("transform, opacity");
+          }
+          updatePosition(next);
+        }
+      }
+
+      driftFrameRef.current = window.requestAnimationFrame(glide);
+    }
+
+    driftFrameRef.current = window.requestAnimationFrame(glide);
+    return () => {
+      if (driftFrameRef.current !== null) {
+        window.cancelAnimationFrame(driftFrameRef.current);
+        driftFrameRef.current = null;
+      }
+      setSlotsWillChange("");
+    };
   }, [
-    cancelAnimationSignal,
-    ignoreCancelAnimation,
-    setActivePosition,
+    advanceAutomatically,
+    autoScrollMsPerCard,
+    canAutoScroll,
+    setSlotsWillChange,
+    shouldReduceMotion,
+    updatePosition,
   ]);
+
+  function markManualInteraction() {
+    lastManualAtRef.current = performance.now();
+  }
 
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
     if (items.length <= 1 || Math.abs(event.deltaY) < 0.5) return;
 
     event.preventDefault();
-    onManualInteraction?.();
+    markManualInteraction();
     if (autoAnimationRef.current !== null) {
       stopMomentum();
     }
@@ -346,14 +377,14 @@ export function VerticalCarousel<T extends CarouselItem>({
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      onManualInteraction?.();
+      markManualInteraction();
       if (autoAnimationRef.current !== null) {
         stopMomentum();
       }
       addVelocity(0.12);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      onManualInteraction?.();
+      markManualInteraction();
       if (autoAnimationRef.current !== null) {
         stopMomentum();
       }
@@ -370,7 +401,7 @@ export function VerticalCarousel<T extends CarouselItem>({
   }
 
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
-    onManualInteraction?.();
+    markManualInteraction();
     touchStartYRef.current = event.touches[0]?.clientY ?? null;
     touchStartPositionRef.current = positionRef.current;
     stopMomentum();
@@ -393,6 +424,7 @@ export function VerticalCarousel<T extends CarouselItem>({
     const endY = event.changedTouches[0]?.clientY;
     touchStartYRef.current = null;
     setSlotsWillChange("");
+    markManualInteraction();
     if (startY === null || endY === undefined) return;
 
     const distance = startY - endY;

@@ -68,6 +68,7 @@ function buildRecruitments(items: TvShowcaseRecruitmentDto[]) {
       groupName: item.groupName,
       id: `recruitment-${item.groupId}`,
       leaderName: item.leader?.fullName ?? "Chưa có trưởng nhóm",
+      memberCount: item.memberCount,
       positions: item.positions,
       projectName: item.projectName,
       totalOpenings: item.totalOpenings,

@@ -217,6 +217,8 @@ function parseRecruitment(
     instructorName:
       nonEmptyString(firstValue(records, ["instructorName"])) ?? null,
     leader: parseLeader(firstValue(records, ["leader"])),
+    memberCount:
+      nonNegativeInteger(firstValue(records, ["memberCount"])) ?? 0,
     positions,
     projectName:
       nonEmptyString(

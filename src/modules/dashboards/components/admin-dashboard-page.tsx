@@ -24,6 +24,7 @@ import { ApiError, cn } from "@/shared/lib";
 import { getGroupMentors } from "@/modules/groups";
 
 import { useAdminDashboard } from "../hooks";
+import { AdminGroupProgressReport } from "./admin-group-progress-report";
 import { AdminOverviewSection } from "./admin-overview-section";
 import type {
   AdminDashboardExecutionStatusDto,
@@ -886,6 +887,8 @@ export function AdminDashboardPage() {
       />
 
       <AdminOverviewSection />
+
+      <AdminGroupProgressReport />
 
       {isInitialLoading ? (
         <LoadingState

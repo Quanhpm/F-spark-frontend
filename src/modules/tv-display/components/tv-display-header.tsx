@@ -58,7 +58,7 @@ export function TvDisplayHeader({ activeTermCode }: { activeTermCode: string }) 
         <span className="hidden h-10 w-px bg-border min-[1101px]:block" />
         <div className="hidden min-w-0 min-[1101px]:block">
           <p className="m-0 text-xs font-bold tracking-[0.1em] text-brand-primary uppercase">
-            Project display
+            Project Showcase
           </p>
           <h1 className="m-0 mt-1 truncate text-xl font-bold text-foreground min-[1440px]:text-2xl">
             Dự án & Chiêu mộ
