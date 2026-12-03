@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, TextInput } from "@/shared/components";
+import { ActionConfirmDialog, Badge, Button, TextInput } from "@/shared/components";
 import { useRespondToContributions, useUpdateContributions } from "../hooks";
 import type { MilestoneColumn } from "../types";
 import type { MemberRow } from "../types";
@@ -51,20 +51,20 @@ export function ContributionEditor({
   readOnly = false,
 }: ContributionEditorProps) {
   const [changeReason, setChangeReason] = useState("");
-  const [percents, setPercents] = useState<Record<number, string>>(() => {
-    return members.reduce<Record<number, string>>((acc, member) => {
-      // Find the percent for this milestone if it exists
-      const score = member.milestoneScores.find(
-        (m) => m.milestoneId === milestoneId
-      );
-      acc[member.studentId] =
-        typeof score?.contributionPercent === "number" &&
-        Number.isFinite(score.contributionPercent)
-          ? String(score.contributionPercent)
-          : "";
-      return acc;
-    }, {});
-  });
+  const [confirmingSave, setConfirmingSave] = useState(false);
+  const savedPercents = members.reduce<Record<number, number | null>>((acc, member) => {
+    const score = member.milestoneScores.find((m) => m.milestoneId === milestoneId);
+    acc[member.studentId] =
+      typeof score?.contributionPercent === "number" && Number.isFinite(score.contributionPercent)
+        ? score.contributionPercent
+        : null;
+    return acc;
+  }, {});
+  const [percents, setPercents] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      Object.entries(savedPercents).map(([studentId, percent]) => [studentId, percent === null ? "" : String(percent)]),
+    ),
+  );
 
   const updateContributionsMutation = useUpdateContributions(
     groupId,
@@ -77,13 +77,26 @@ export function ContributionEditor({
   const hasInvalidPercent = members.some(
     (member) => parsePercent(percents[member.studentId] ?? "") === null,
   );
+  const splitChanged = members.some(
+    (member) => parsePercent(percents[member.studentId] ?? "") !== savedPercents[member.studentId],
+  );
+  // An unchanged split can only be sent again to answer a request for changes.
+  const canSave = contributionRevision === 0 || splitChanged || agreementStatus === "CHANGES_REQUESTED";
 
   const handlePercentChange = (studentId: number, value: string) => {
     setPercents((prev) => ({ ...prev, [studentId]: value }));
   };
 
   const handleSave = () => {
-    if (!canEdit) return;
+    if (!canEdit || !canSave) return;
+    if (approvedCount > 0) {
+      setConfirmingSave(true);
+      return;
+    }
+    void saveContributions().catch(() => undefined);
+  };
+
+  const saveContributions = async () => {
 
     const items = members.map((member) => {
       const contributionPercent = parsePercent(
@@ -98,20 +111,16 @@ export function ContributionEditor({
       return;
     }
 
-    updateContributionsMutation.mutate(
-      {
+    try {
+      await updateContributionsMutation.mutateAsync({
         items: items.filter((item) => item !== null),
-      },
-      {
-        onSuccess: () => {
-          toast.success("Contributions updated successfully.");
-          if (onSuccess) onSuccess();
-        },
-        onError: (err) => {
-          toast.error(`Failed to save contributions: ${err.message}`);
-        },
-      }
-    );
+      });
+      toast.success("Contributions updated successfully.");
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      toast.error(`Failed to save contributions: ${err instanceof Error ? err.message : "Unknown error"}`);
+      throw err;
+    }
   };
 
   return (
@@ -212,10 +221,15 @@ export function ContributionEditor({
       </div>
 
       {canEdit && (
-        <div className="flex flex-wrap justify-end gap-3 border-t border-border/60 pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/60 pt-4">
+          {!canSave && (
+            <p className="m-0 mr-auto text-xs text-muted">
+              Change a member&apos;s percentage to save a new revision. To confirm this split, use Agree above.
+            </p>
+          )}
           <Button
             disabled={
-              updateContributionsMutation.isPending || hasInvalidPercent
+              updateContributionsMutation.isPending || hasInvalidPercent || !canSave
             }
             onClick={handleSave}
           >
@@ -224,6 +238,18 @@ export function ContributionEditor({
               : "Save Contributions"}
           </Button>
         </div>
+      )}
+
+      {confirmingSave && (
+        <ActionConfirmDialog
+          confirmLabel="Save new revision"
+          description={`${approvedCount} of ${requiredCount} members already agreed to revision ${contributionRevision}. Saving a new split clears every agreement, and all members, including you, must agree again.`}
+          onClose={() => setConfirmingSave(false)}
+          onConfirm={saveContributions}
+          pendingLabel="Saving..."
+          title="Save a new contribution split?"
+          tone="danger"
+        />
       )}
     </div>
   );
