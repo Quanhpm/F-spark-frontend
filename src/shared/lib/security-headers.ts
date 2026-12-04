@@ -1,7 +1,12 @@
-type SecurityHeaderOptions = {
+export type SecurityHeaderOptions = {
   apiBaseUrl?: string;
   appEnv?: string;
   websocketUrl?: string;
+};
+
+type ContentSecurityPolicyOptions = SecurityHeaderOptions & {
+  /** Per-request nonce that lets Next.js' own scripts run. */
+  nonce: string;
 };
 
 type SecurityHeader = {
@@ -36,17 +41,48 @@ function directive(name: string, sources: Array<string | null>) {
   return `${name} ${[...new Set(sources.filter(Boolean))].join(" ")}`;
 }
 
+/**
+ * Reads the options from the environment, so next.config and the proxy
+ * build the same policy.
+ */
+export function securityHeaderOptionsFromEnv(): SecurityHeaderOptions {
+  const appEnv = process.env.NEXT_PUBLIC_APP_ENV;
+  // On staging and production the browser calls the API through the same-origin /api rewrite.
+  const apiBaseUrl =
+    appEnv === "staging" || appEnv === "production"
+      ? undefined
+      : process.env.NEXT_PUBLIC_API_BASE_URL;
+
+  return {
+    apiBaseUrl,
+    appEnv,
+    websocketUrl: process.env.NEXT_PUBLIC_WS_URL,
+  };
+}
+
+/** A fresh, unguessable nonce for one request. */
+export function createNonce() {
+  return btoa(crypto.randomUUID());
+}
+
 export function buildContentSecurityPolicy({
   apiBaseUrl,
   appEnv,
+  nonce,
   websocketUrl,
-}: SecurityHeaderOptions) {
+}: ContentSecurityPolicyOptions) {
   const apiOrigin = originOf(apiBaseUrl);
   const wsOrigin = websocketOrigin(apiBaseUrl, websocketUrl);
   const isProduction = appEnv === "production";
+  // Only scripts carrying this request's nonce, and the scripts they load
+  // ('strict-dynamic'), may run. No inline script or on* handler is allowed.
+  // 'self' and the Google origin are a fallback for browsers without
+  // 'strict-dynamic'; browsers that support it ignore them.
   const scriptSources = [
     "'self'",
-    "'unsafe-inline'",
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    // React uses eval for its development-only debugging aids.
     !isProduction && appEnv !== "staging" ? "'unsafe-eval'" : null,
     "https://accounts.google.com",
   ];
@@ -92,19 +128,30 @@ export function buildContentSecurityPolicy({
   return directives.join("; ");
 }
 
-export function buildSecurityHeaders(
-  options: SecurityHeaderOptions,
-): SecurityHeader[] {
-  const cspHeader =
-    options.appEnv === "production"
-      ? "Content-Security-Policy"
-      : "Content-Security-Policy-Report-Only";
+/**
+ * The CSP header for one page response. Enforced in production, report-only
+ * elsewhere so staging shows violations without breaking.
+ */
+export function buildContentSecurityPolicyHeader(
+  options: ContentSecurityPolicyOptions,
+): SecurityHeader {
+  return {
+    key:
+      options.appEnv === "production"
+        ? "Content-Security-Policy"
+        : "Content-Security-Policy-Report-Only",
+    value: buildContentSecurityPolicy(options),
+  };
+}
 
+/**
+ * Static headers for every response. The CSP is not here: it carries a
+ * per-request nonce, so the proxy sets it.
+ */
+export function buildSecurityHeaders(
+  options: Pick<SecurityHeaderOptions, "appEnv">,
+): SecurityHeader[] {
   const headers: SecurityHeader[] = [
-    {
-      key: cspHeader,
-      value: buildContentSecurityPolicy(options),
-    },
     {
       key: "Cross-Origin-Opener-Policy",
       value: "same-origin-allow-popups",

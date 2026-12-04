@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { AppProviders } from "@/providers/app-providers";
@@ -30,7 +31,11 @@ type RootLayoutProps = Readonly<{
   children: ReactNode;
 }>;
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  // Render every page per request: the CSP nonce set in src/proxy.ts only
+  // reaches pages rendered at request time, never prerendered ones.
+  await connection();
+
   return (
     <html lang="en">
       <body className={roboto.variable}>

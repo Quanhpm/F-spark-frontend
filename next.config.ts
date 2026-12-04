@@ -7,10 +7,6 @@ const apiUpstreamUrl = (
   process.env.API_UPSTREAM_URL ??
   (appEnv === "staging" ? process.env.NEXT_PUBLIC_API_BASE_URL : undefined)
 )?.replace(/\/$/, "");
-const browserApiBaseUrl =
-  appEnv === "staging" || appEnv === "production"
-    ? undefined
-    : process.env.NEXT_PUBLIC_API_BASE_URL;
 if (
   process.env.NODE_ENV === "production" &&
   appEnv !== "staging" &&
@@ -21,11 +17,8 @@ if (
   );
 }
 
-const securityHeaders = buildSecurityHeaders({
-  apiBaseUrl: browserApiBaseUrl,
-  appEnv,
-  websocketUrl: process.env.NEXT_PUBLIC_WS_URL,
-});
+// The Content-Security-Policy is set per request in src/proxy.ts (it carries a nonce).
+const securityHeaders = buildSecurityHeaders({ appEnv });
 
 const nextConfig: NextConfig = {
   output: "standalone",
