@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useMemo, useEffect } from "react";
+import { useCallback, useId, useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import {
   ActionConfirmDialog,
@@ -415,29 +415,19 @@ function formatMatrixScore(value: number | null | undefined) {
 }
 
 /**
- * The matrix scrolls inside its own box. A wheel over it scrolls the page first until the whole
- * box is on screen, so its last rows and horizontal scrollbar are never left below the window
- * edge (behind the taskbar) while the box scrolls on its own.
+ * Reports whether the matrix table is wider than its box, now and whenever either is resized.
+ * Returns the cleanup, for use as a ref callback.
  */
-export function scrollPageUntilMatrixVisible(node: HTMLDivElement | null) {
-  if (!node) return;
-  const onWheel = (event: WheelEvent) => {
-    if (event.ctrlKey) return;
-    const delta =
-      event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * window.innerHeight : event.deltaY;
-    const rect = node.getBoundingClientRect();
-    const hiddenBelow = rect.bottom - window.innerHeight;
-    const hiddenAbove = -rect.top;
-    if (delta > 0 && hiddenBelow > 1) {
-      event.preventDefault();
-      window.scrollBy({ top: Math.min(delta, hiddenBelow) });
-    } else if (delta < 0 && hiddenAbove > 1) {
-      event.preventDefault();
-      window.scrollBy({ top: Math.max(delta, -hiddenAbove) });
-    }
-  };
-  node.addEventListener("wheel", onWheel, { passive: false });
-  return () => node.removeEventListener("wheel", onWheel);
+export function watchMatrixOverflow(node: HTMLDivElement | null, onChange: (overflows: boolean) => void) {
+  const table = node?.querySelector("table");
+  if (!node || !table) return;
+  const update = () => onChange(table.offsetWidth > node.clientWidth + 1);
+  update();
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(update);
+  observer.observe(node);
+  observer.observe(table);
+  return () => observer.disconnect();
 }
 
 export function InstructorGradingPage({
@@ -446,6 +436,8 @@ export function InstructorGradingPage({
 }: InstructorGradingPageProps = {}) {
   const [term, setTerm] = useState("");
   const [courseCode, setCourseCode] = useState("");
+  const [matrixOverflows, setMatrixOverflows] = useState(false);
+  const matrixRef = useCallback((node: HTMLDivElement | null) => watchMatrixOverflow(node, setMatrixOverflows), []);
 
   const [activeGradeModal, setActiveGradeModal] = useState<{
     groupId: number;
@@ -683,20 +675,24 @@ export function InstructorGradingPage({
               </div>
             </CardContent>
 
-            {/* Never taller than the window, so the whole box fits on screen. */}
+            {/*
+              The page scrolls the matrix (one scrollbar, nothing hidden at the bottom of the window)
+              and the header row sticks to the top of the window. Only when the columns do not fit
+              does the matrix get its own horizontal scrollbar.
+            */}
             <div
-              className="max-h-[calc(100dvh-5rem)] overflow-auto border-t border-border min-[761px]:max-h-[calc(100dvh-2rem)]"
+              className={cn("border-t border-border", matrixOverflows && "overflow-x-auto")}
               data-testid="grading-matrix-scroll"
-              ref={scrollPageUntilMatrixVisible}
+              ref={matrixRef}
             >
             <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
-                  <th className="sticky top-0 left-0 z-30 w-52 border-b border-r border-border bg-background px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted shadow-[8px_0_12px_-12px_rgba(15,23,42,0.45)]">
+                  <th className="sticky top-0 left-0 z-30 w-52 max-[960px]:top-16 border-b border-r border-border bg-background px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted shadow-[8px_0_12px_-12px_rgba(15,23,42,0.45)]">
                     Group
                   </th>
                   {milestonesList.map((m) => (
-                    <th className="sticky top-0 z-20 min-w-44 border-b border-border bg-background px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted" key={m.milestoneId}>
+                    <th className="sticky top-0 z-20 min-w-44 max-[960px]:top-16 border-b border-border bg-background px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted" key={m.milestoneId}>
                       {m.milestoneTitle}
                     </th>
                   ))}
@@ -737,13 +733,8 @@ export function InstructorGradingPage({
 
                       return (
                         <td className="border-b border-border px-4 py-3 align-top" key={m.milestoneId}>
-                          <div
-                            className={cn(
-                              "flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2 shadow-sm transition-colors group-hover:border-orange-200 group-hover:bg-orange-50/40",
-                              // Two scores need more room than one; keep them off the status badge.
-                              typeof status.moderatedScore === "number" && "flex-wrap",
-                            )}
-                          >
+                          {/* Wraps in narrow columns, so the matrix fits the page without its own scrollbar. */}
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 shadow-sm transition-colors group-hover:border-orange-200 group-hover:bg-orange-50/40">
                             <div className="flex min-w-0 flex-wrap items-center gap-1">
                               {status.graded ? (
                                 <Badge tone="success" size="sm" icon={<CheckCircle size={12} />} className="justify-start">

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InstructorGradingPage, scrollPageUntilMatrixVisible } from "./instructor-grading-page";
+import { InstructorGradingPage, watchMatrixOverflow } from "./instructor-grading-page";
 
 const mocks = vi.hoisted(() => ({
   reopened: [] as string[],
@@ -104,53 +104,47 @@ vi.mock("@/modules/groups", () => ({
   useInstructorGroups: () => ({ data: { data: [{ courseCode: "EXE101", term: "FA26" }] } }),
 }));
 
-describe("scrollPageUntilMatrixVisible", () => {
-  function matrixBox(top: number, bottom: number) {
-    const node = document.createElement("div");
-    node.getBoundingClientRect = () => ({ bottom, top } as DOMRect);
-    const cleanup = scrollPageUntilMatrixVisible(node);
-    return { cleanup, node };
+describe("watchMatrixOverflow", () => {
+  function matrix(boxWidth: number, tableWidth: number) {
+    const box = document.createElement("div");
+    const table = document.createElement("table");
+    box.appendChild(table);
+    Object.defineProperty(box, "clientWidth", { configurable: true, value: boxWidth });
+    Object.defineProperty(table, "offsetWidth", { configurable: true, value: tableWidth });
+    return { box, table };
   }
 
-  function wheel(node: HTMLElement, deltaY: number) {
-    const event = new WheelEvent("wheel", { cancelable: true, deltaY });
-    node.dispatchEvent(event);
-    return event;
-  }
+  it("lets the page scroll the matrix while its columns fit", () => {
+    const onChange = vi.fn();
+    watchMatrixOverflow(matrix(1250, 1250).box, onChange);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
 
-  it("scrolls the page first while the bottom of the matrix is below the window", () => {
-    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
-    const { cleanup, node } = matrixBox(500, 1160);
+  it("asks for a horizontal scrollbar once the columns are wider than the box, and again on resize", () => {
+    const observed: ResizeObserverCallback[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observed.push(callback);
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    const { box } = matrix(1250, 1440);
+    const onChange = vi.fn();
+    const cleanup = watchMatrixOverflow(box, onChange);
+    expect(onChange).toHaveBeenLastCalledWith(true);
 
-    expect(wheel(node, 100).defaultPrevented).toBe(true);
-    expect(scrollBy).toHaveBeenLastCalledWith({ top: 100 });
-    // Only as far as needed to bring the bottom edge into view.
-    wheel(node, 400);
-    expect(scrollBy).toHaveBeenLastCalledWith({ top: 260 });
+    Object.defineProperty(box, "clientWidth", { configurable: true, value: 1500 });
+    observed[0]([], {} as ResizeObserver);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+
     cleanup?.();
-    vi.restoreAllMocks();
-  });
-
-  it("scrolls the page back first while the top of the matrix is above the window", () => {
-    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
-    const { node } = matrixBox(-80, 800);
-
-    expect(wheel(node, -200).defaultPrevented).toBe(true);
-    expect(scrollBy).toHaveBeenLastCalledWith({ top: -80 });
-    vi.restoreAllMocks();
-  });
-
-  it("lets the matrix scroll on its own once it is fully on screen", () => {
-    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
-    const { node } = matrixBox(20, 880);
-
-    expect(wheel(node, 100).defaultPrevented).toBe(false);
-    expect(wheel(node, -100).defaultPrevented).toBe(false);
-    expect(scrollBy).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+    expect(disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 
