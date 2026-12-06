@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import { Badge, Button, Card, CardContent, CardHeader, EmptyState, LoadingState } from "@/shared/components";
-import { ApiError } from "@/shared/lib";
+import { ApiError, cn } from "@/shared/lib";
 
 import { useGradingProgress } from "../hooks";
 import type { GradingProgressCourse, GradingProgressMilestone, UngradedReason } from "../types";
@@ -21,8 +21,28 @@ const REASON_TONES: Record<UngradedReason, "success" | "danger" | "warning"> = {
   READY_TO_GRADE: "success",
 };
 
+const REASON_HINTS: Record<UngradedReason, string> = {
+  CHANGES_REQUESTED: "A member asked the leader to change the split; the leader must save a new one.",
+  CONTRIBUTIONS_MISSING: "The leader has not entered every member's percentage yet.",
+  READY_TO_GRADE: "The split is saved and nobody objected: the instructor can grade now.",
+};
+
+const REASON_ORDER: UngradedReason[] = ["READY_TO_GRADE", "CHANGES_REQUESTED", "CONTRIBUTIONS_MISSING"];
+
+const tileGridClassName = "grid grid-cols-2 gap-3 min-[900px]:grid-cols-4";
+
 function percent(done: number, total: number) {
   return total === 0 ? 0 : Math.round((done / total) * 100);
+}
+
+function reasonCount(milestone: GradingProgressMilestone, reason: UngradedReason) {
+  if (reason === "READY_TO_GRADE") return milestone.readyToGrade;
+  if (reason === "CHANGES_REQUESTED") return milestone.changesRequested;
+  return milestone.contributionsMissing;
+}
+
+function tileKey(milestone: GradingProgressMilestone) {
+  return `${milestone.standard ? "standard" : "other"}:${milestone.title}`;
 }
 
 function ProgressBar({ done, label, total }: { done: number; label: string; total: number }) {
@@ -44,13 +64,70 @@ function ProgressBar({ done, label, total }: { done: number; label: string; tota
   );
 }
 
-function Count({ reason, value }: { reason: UngradedReason; value: number }) {
-  return value === 0 ? (
-    <span className="text-muted">0</span>
-  ) : (
-    <Badge size="sm" tone={REASON_TONES[reason]}>
-      {value}
-    </Badge>
+function MilestoneTile({
+  courseCode,
+  milestone,
+  onSelect,
+  selected,
+}: {
+  courseCode: string;
+  milestone: GradingProgressMilestone;
+  onSelect: () => void;
+  selected: boolean;
+}) {
+  const ungraded = milestone.totalGroups - milestone.gradedGroups;
+  return (
+    <button
+      aria-label={`${courseCode} ${milestone.title}: ${milestone.gradedGroups} of ${milestone.totalGroups} groups graded`}
+      aria-pressed={selected}
+      className={cn(
+        "grid min-w-0 content-start gap-2 rounded-xl border bg-surface p-3 text-left transition-colors hover:border-brand-secondary",
+        milestone.finalMilestone ? "border-2 border-brand-primary" : "border-border",
+        selected && "bg-background ring-2 ring-brand-secondary",
+      )}
+      onClick={onSelect}
+      type="button"
+    >
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="min-w-0 break-words text-sm font-semibold text-foreground">{milestone.title}</span>
+        {milestone.finalMilestone && (
+          <Badge size="sm" tone="brand">
+            Final
+          </Badge>
+        )}
+      </span>
+      {milestone.totalGroups === 0 ? (
+        <span className="text-sm text-muted">No groups yet</span>
+      ) : (
+        <>
+          <span className="flex items-baseline gap-1.5">
+            <strong className="text-2xl leading-none text-foreground">
+              {milestone.gradedGroups}/{milestone.totalGroups}
+            </strong>
+            <span className="text-xs text-muted">graded · {percent(milestone.gradedGroups, milestone.totalGroups)}%</span>
+          </span>
+          <ProgressBar
+            done={milestone.gradedGroups}
+            label={`${courseCode} ${milestone.title} graded ${milestone.gradedGroups} of ${milestone.totalGroups}`}
+            total={milestone.totalGroups}
+          />
+          {ungraded === 0 ? (
+            <span className="text-xs font-medium text-green-800">All graded</span>
+          ) : (
+            <span className="grid gap-1">
+              <span className="text-xs font-medium text-foreground">{ungraded} not graded</span>
+              <span className="flex flex-wrap gap-1">
+                {REASON_ORDER.filter((reason) => reasonCount(milestone, reason) > 0).map((reason) => (
+                  <Badge key={reason} size="sm" title={REASON_HINTS[reason]} tone={REASON_TONES[reason]}>
+                    {reasonCount(milestone, reason)} {UNGRADED_REASON_LABELS[reason].toLowerCase()}
+                  </Badge>
+                ))}
+              </span>
+            </span>
+          )}
+        </>
+      )}
+    </button>
   );
 }
 
@@ -58,7 +135,7 @@ function MilestoneDetails({ milestone }: { milestone: GradingProgressMilestone }
   return (
     <div className="grid gap-4 rounded-xl border border-border bg-background p-4 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div className="min-w-0">
-        <h4 className="m-0 mb-2 text-xs font-semibold uppercase text-muted">By instructor</h4>
+        <h4 className="m-0 mb-2 text-xs font-semibold uppercase text-muted">{milestone.title} · by instructor</h4>
         {milestone.instructors.length === 0 ? (
           <p className="m-0 text-sm text-muted">No groups.</p>
         ) : (
@@ -109,7 +186,7 @@ function MilestoneDetails({ milestone }: { milestone: GradingProgressMilestone }
                     </td>
                     <td className="py-1.5 pr-3 text-muted">{group.instructorName ?? "—"}</td>
                     <td className="py-1.5">
-                      <Badge size="sm" tone={REASON_TONES[group.reason]}>
+                      <Badge size="sm" title={REASON_HINTS[group.reason]} tone={REASON_TONES[group.reason]}>
                         {UNGRADED_REASON_LABELS[group.reason]}
                       </Badge>
                     </td>
@@ -125,84 +202,72 @@ function MilestoneDetails({ milestone }: { milestone: GradingProgressMilestone }
 }
 
 function CourseProgress({ course }: { course: GradingProgressCourse }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
+  const standard = course.milestones.filter((milestone) => milestone.standard);
+  const others = course.milestones.filter((milestone) => !milestone.standard);
+  const selected = course.milestones.find((milestone) => tileKey(milestone) === selectedKey) ?? null;
+
+  const tile = (milestone: GradingProgressMilestone) => (
+    <MilestoneTile
+      courseCode={course.courseCode}
+      key={tileKey(milestone)}
+      milestone={milestone}
+      onSelect={() => setSelectedKey(selectedKey === tileKey(milestone) ? null : tileKey(milestone))}
+      selected={selectedKey === tileKey(milestone)}
+    />
+  );
+
+  function toggleOthers() {
+    if (showOthers && selected && !selected.standard) setSelectedKey(null);
+    setShowOthers(!showOthers);
+  }
 
   return (
-    <section className="grid gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="m-0 text-base font-bold text-foreground">{course.courseCode}</h3>
-        <span className="text-sm text-muted">{course.totalGroups} active groups</span>
+    <section className="grid gap-3">
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="m-0 text-base font-bold text-foreground">{course.courseCode}</h3>
+          <span className="text-sm text-muted">{course.totalGroups} active groups</span>
+        </div>
+        {course.groupsWithoutInstructor > 0 && (
+          <p className="m-0 text-xs text-yellow-800">
+            {course.groupsWithoutInstructor} group{course.groupsWithoutInstructor === 1 ? " has" : "s have"} no grading
+            instructor, so no milestone applies to {course.groupsWithoutInstructor === 1 ? "it" : "them"} yet.
+          </p>
+        )}
       </div>
-      {course.groupsWithoutInstructor > 0 && (
-        <p className="m-0 text-xs text-yellow-800">
-          {course.groupsWithoutInstructor} group{course.groupsWithoutInstructor === 1 ? " has" : "s have"} no grading
-          instructor, so no milestone applies to {course.groupsWithoutInstructor === 1 ? "it" : "them"} yet.
-        </p>
-      )}
+
       {course.milestones.length === 0 ? (
         <p className="m-0 text-sm text-muted">No instructor has milestones in this course yet.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="py-2 pr-3 font-medium">Milestone</th>
-                <th className="w-56 py-2 pr-3 font-medium">Graded</th>
-                <th className="py-2 pr-3 font-medium">{UNGRADED_REASON_LABELS.READY_TO_GRADE}</th>
-                <th className="py-2 pr-3 font-medium">{UNGRADED_REASON_LABELS.CHANGES_REQUESTED}</th>
-                <th className="py-2 pr-3 font-medium">{UNGRADED_REASON_LABELS.CONTRIBUTIONS_MISSING}</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {course.milestones.map((milestone) => {
-                const expanded = open === milestone.title;
-                return (
-                  <Fragment key={milestone.title}>
-                    <tr className="border-b border-border">
-                      <td className="py-2 pr-3 font-medium text-foreground">{milestone.title}</td>
-                      <td className="py-2 pr-3">
-                        <div className="grid gap-1">
-                          <span className="text-foreground">
-                            <strong>{milestone.gradedGroups}</strong>/{milestone.totalGroups} groups
-                            <span className="text-muted"> · {percent(milestone.gradedGroups, milestone.totalGroups)}%</span>
-                          </span>
-                          <ProgressBar
-                            done={milestone.gradedGroups}
-                            label={`${course.courseCode} ${milestone.title} graded ${milestone.gradedGroups} of ${milestone.totalGroups}`}
-                            total={milestone.totalGroups}
-                          />
-                        </div>
-                      </td>
-                      <td className="py-2 pr-3"><Count reason="READY_TO_GRADE" value={milestone.readyToGrade} /></td>
-                      <td className="py-2 pr-3"><Count reason="CHANGES_REQUESTED" value={milestone.changesRequested} /></td>
-                      <td className="py-2 pr-3"><Count reason="CONTRIBUTIONS_MISSING" value={milestone.contributionsMissing} /></td>
-                      <td className="py-2 text-right">
-                        <Button
-                          aria-expanded={expanded}
-                          aria-label={`${expanded ? "Hide" : "Show"} details for ${course.courseCode} ${milestone.title}`}
-                          icon={expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                          onClick={() => setOpen(expanded ? null : milestone.title)}
-                          size="sm"
-                          variant="ghost"
-                        >
-                          Details
-                        </Button>
-                      </td>
-                    </tr>
-                    {expanded && (
-                      <tr className="border-b border-border">
-                        <td className="py-3" colSpan={6}>
-                          <MilestoneDetails milestone={milestone} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {standard.length > 0 && <div className={tileGridClassName}>{standard.map(tile)}</div>}
+          {selected?.standard && <MilestoneDetails milestone={selected} />}
+
+          {others.length > 0 && (
+            <div className="grid gap-3">
+              <div>
+                <Button
+                  aria-expanded={showOthers}
+                  icon={showOthers ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  onClick={toggleOthers}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Other milestones ({others.length})
+                </Button>
+                {showOthers && (
+                  <p className="m-0 mt-1 text-xs text-muted">
+                    Milestones some instructors named differently from the standard ones.
+                  </p>
+                )}
+              </div>
+              {showOthers && <div className={tileGridClassName}>{others.map(tile)}</div>}
+              {showOthers && selected && !selected.standard && <MilestoneDetails milestone={selected} />}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -226,7 +291,7 @@ export function GradingProgressCard({ term }: { term: string }) {
             {progressQuery.isFetching ? "Refreshing..." : "Refresh"}
           </Button>
         }
-        description="How many groups each checkpoint and outcome has graded, across every grading instructor. Ready to grade: the split is saved and nobody objected. Changes requested: a member asked the leader to change the split. Contributions missing: the leader has not entered every member's percentage."
+        description="Groups graded in each checkpoint and outcome, across every grading instructor. Select a milestone to see each instructor's progress and the groups not graded yet."
         title="Grading progress"
       />
       <CardContent>
@@ -240,7 +305,7 @@ export function GradingProgressCard({ term }: { term: string }) {
         ) : courses.length === 0 ? (
           <EmptyState description={`No active groups in ${term}.`} title="No groups" />
         ) : (
-          <div className="grid gap-6">
+          <div className="grid gap-8">
             {courses.map((course) => (
               <CourseProgress course={course} key={course.courseCode} />
             ))}

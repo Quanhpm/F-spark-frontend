@@ -215,6 +215,10 @@ export type GradingProgressMilestone = {
   contributionsMissing: number;
   instructors: GradingProgressInstructor[];
   ungradedGroups: GradingProgressUngradedGroup[];
+  /** One of the course's standard milestones (Checkpoint 1-4 / Outcome 1-3). */
+  standard: boolean;
+  /** The course's final, moderated milestone (Checkpoint 4 / Outcome 3). */
+  finalMilestone: boolean;
 };
 
 export type GradingProgressCourse = {
