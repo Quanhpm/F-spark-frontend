@@ -187,3 +187,44 @@ export type ContributionAgreementDto = {
   reason: string | null;
   respondedAt: ISODateTimeString;
 };
+
+export type UngradedReason = "READY_TO_GRADE" | "CHANGES_REQUESTED" | "CONTRIBUTIONS_MISSING";
+
+export type GradingProgressInstructor = {
+  instructorId: number;
+  instructorCode: string | null;
+  instructorName: string | null;
+  totalGroups: number;
+  gradedGroups: number;
+};
+
+export type GradingProgressUngradedGroup = {
+  groupId: number;
+  groupNo: string | null;
+  groupName: string | null;
+  instructorName: string | null;
+  reason: UngradedReason;
+};
+
+export type GradingProgressMilestone = {
+  title: string;
+  totalGroups: number;
+  gradedGroups: number;
+  readyToGrade: number;
+  changesRequested: number;
+  contributionsMissing: number;
+  instructors: GradingProgressInstructor[];
+  ungradedGroups: GradingProgressUngradedGroup[];
+};
+
+export type GradingProgressCourse = {
+  courseCode: string;
+  totalGroups: number;
+  groupsWithoutInstructor: number;
+  milestones: GradingProgressMilestone[];
+};
+
+export type GradingProgressDto = {
+  term: string;
+  courses: GradingProgressCourse[];
+};

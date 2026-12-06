@@ -12,6 +12,7 @@ import type {
   GradeModerationOverviewDto,
   GradeModerationScope,
   GradeModerationSetting,
+  GradingProgressDto,
 } from "../types";
 
 export function gradeGroup(
@@ -84,4 +85,9 @@ export function saveGradeModeration(scope: GradeModerationScope, payload: GradeM
 
 export function selectModeratedMilestone(scope: GradeModerationScope, milestoneId: number) {
   return apiPut<ApiResponse<GradeModerationOverviewDto>>(`${moderationPath(scope)}/milestone`, { milestoneId });
+}
+
+/** Per course and milestone: groups graded, and why the others are not graded yet. */
+export function getGradingProgress(term: string) {
+  return apiGet<ApiResponse<GradingProgressDto>>("/api/admin/grading-progress", { query: { term } });
 }

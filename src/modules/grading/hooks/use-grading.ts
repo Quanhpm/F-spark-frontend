@@ -3,6 +3,7 @@ import { queryKeys } from "@/shared/lib";
 import {
   exportGrades,
   getGradeModeration,
+  getGradingProgress,
   getGroupGradeMatrix,
   gradeGroup,
   listArchivedGradeTerms,
@@ -139,5 +140,13 @@ export function useSelectModeratedMilestone(scope: GradeModerationScope) {
   return useMutation({
     mutationFn: (milestoneId: number) => selectModeratedMilestone(scope, milestoneId),
     onSuccess: invalidate,
+  });
+}
+
+export function useGradingProgress(term: string) {
+  return useQuery({
+    enabled: Boolean(term),
+    queryFn: () => getGradingProgress(term),
+    queryKey: queryKeys.grading.progress(term),
   });
 }
