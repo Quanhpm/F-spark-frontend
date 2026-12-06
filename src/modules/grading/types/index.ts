@@ -23,7 +23,8 @@ export type MilestoneColumn = {
   groupGrade: MilestoneGroupGradeDto | null;
   graded: boolean;
   contributionsComplete: boolean;
-  contributionAgreementStatus: "NOT_SUBMITTED" | "PENDING" | "CHANGES_REQUESTED" | "AGREED";
+  /** NO_OBJECTION: graded while some members had not responded; their silence counts as no objection. */
+  contributionAgreementStatus: "NOT_SUBMITTED" | "PENDING" | "CHANGES_REQUESTED" | "AGREED" | "NO_OBJECTION";
   contributionRevision: number;
   approvedCount: number;
   requiredCount: number;

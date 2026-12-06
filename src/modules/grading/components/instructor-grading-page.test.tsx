@@ -1,9 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InstructorGradingPage } from "./instructor-grading-page";
 
-const mocks = vi.hoisted(() => ({ reopened: [] as string[], closed: false, dashboardQueries: [] as unknown[], exported: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({
+  reopened: [] as string[],
+  closed: false,
+  dashboardQueries: [] as unknown[],
+  exported: [] as unknown[],
+  graded: [] as unknown[],
+  // Overrides for the open term's milestone column.
+  openColumn: {} as Record<string, unknown>,
+  members: [] as unknown[],
+  matrix: undefined as unknown,
+}));
 
 function status(archived: boolean, term: string) {
   return {
@@ -32,13 +42,20 @@ function status(archived: boolean, term: string) {
 vi.mock("../hooks", () => ({
   useArchivedGradeTerms: () => ({ data: { data: ["SU26"] } }),
   useExportGrades: () => ({ isPending: false, mutate: (query: unknown) => mocks.exported.push(query) }),
-  useGradeGroup: () => ({ isPending: false, mutate: vi.fn() }),
+  useGradeGroup: () => ({
+    isPending: false,
+    mutateAsync: async (payload: unknown) => {
+      mocks.graded.push(payload);
+    },
+  }),
   useReopenContributions: () => ({ isPending: false, mutate: (reason: string) => mocks.reopened.push(reason) }),
-  useGroupGradeMatrix: () => ({
+  // React Query keeps the same data object between renders; the mock must too, or the
+  // dialog's form would reset on every render.
+  useGroupGradeMatrix: () => (mocks.matrix ??= {
     data: {
       data: {
         attendanceWeight: 0,
-        members: [],
+        members: mocks.members,
         milestones: [
           {
             approvedCount: 1,
@@ -63,6 +80,7 @@ vi.mock("../hooks", () => ({
             moderated: false,
             moderatedGroupScore: null,
             requiredCount: 1,
+            ...mocks.openColumn,
           },
         ],
         moderation: { type: "PERCENT", value: 80 },
@@ -91,6 +109,77 @@ describe("InstructorGradingPage", () => {
     mocks.closed = false;
     mocks.reopened = [];
     mocks.exported = [];
+    mocks.graded = [];
+    mocks.openColumn = {};
+    mocks.members = [];
+    mocks.matrix = undefined;
+  });
+
+  function member(studentId: number, name: string, decision: "AGREE" | "REQUEST_CHANGES" | null) {
+    return {
+      attendanceScore: null,
+      fapClassCode: null,
+      milestoneScores: [{ agreementDecision: decision, contributionPercent: 100, milestoneId: 10 }],
+      studentCode: `SE${studentId}`,
+      studentId,
+      studentName: name,
+    };
+  }
+
+  const ungradedPending = {
+    approvedCount: 1,
+    contributionAgreementStatus: "PENDING",
+    graded: false,
+    groupGrade: null,
+    requiredCount: 3,
+  };
+
+  it("lets the instructor grade while members have not responded, after confirming", async () => {
+    mocks.openColumn = ungradedPending;
+    mocks.members = [member(1, "Leader", "AGREE"), member(2, "Quiet", null), member(3, "Silent", null)];
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+
+    expect(screen.getByText("Đã đồng ý 1/3")).toBeInTheDocument();
+    expect(screen.getAllByText("Pending")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText(/Score/), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+
+    expect(screen.getByText(/The 2 members who have not responded will be recorded as "No objection"/)).toBeInTheDocument();
+    expect(mocks.graded).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Grade anyway" }));
+    await waitFor(() => expect(mocks.graded).toEqual([{ feedback: undefined, score: 8 }]));
+  });
+
+  it("blocks grading while a member's request for changes is open", () => {
+    mocks.openColumn = { ...ungradedPending, contributionAgreementStatus: "CHANGES_REQUESTED", approvedCount: 0 };
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+
+    expect(screen.getByText("Có thành viên yêu cầu sửa tỷ lệ đóng góp")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Grade" })).toBeDisabled();
+  });
+
+  it("blocks grading until the leader has entered every member's percentage", () => {
+    mocks.openColumn = { ...ungradedPending, contributionAgreementStatus: "NOT_SUBMITTED", contributionsComplete: false };
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+
+    expect(screen.getByText("Nhóm chưa nộp đủ tỷ lệ đóng góp")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Grade" })).toBeDisabled();
+  });
+
+  it("shows members who never responded as No objection once graded", () => {
+    mocks.openColumn = { approvedCount: 1, contributionAgreementStatus: "NO_OBJECTION", requiredCount: 2 };
+    mocks.members = [member(1, "Leader", "AGREE"), member(2, "Quiet", null)];
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+
+    expect(screen.getByText("No objection")).toBeInTheDocument();
+    expect(screen.queryByText("Pending")).not.toBeInTheDocument();
+    // Regrading needs no confirmation.
+    fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+    expect(screen.queryByRole("button", { name: "Grade anyway" })).not.toBeInTheDocument();
   });
 
   it("grades groups of open terms", () => {

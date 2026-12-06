@@ -7,6 +7,17 @@ import { useRespondToContributions, useUpdateContributions } from "../hooks";
 import type { MilestoneColumn } from "../types";
 import type { MemberRow } from "../types";
 
+type AgreementStatus = MilestoneColumn["contributionAgreementStatus"];
+
+export function agreementStatusLabel(status: AgreementStatus) {
+  return status === "NO_OBJECTION" ? "No objection" : status.replaceAll("_", " ");
+}
+
+function agreementBadgeTone(status: AgreementStatus) {
+  if (status === "AGREED" || status === "NO_OBJECTION") return "success";
+  return status === "CHANGES_REQUESTED" ? "danger" : "warning";
+}
+
 type ContributionEditorProps = {
   groupId: number;
   milestoneId: number;
@@ -207,9 +218,17 @@ export function ContributionEditor({
       <div className="grid gap-3 rounded-xl border border-border bg-background p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong>Revision {contributionRevision || "–"}</strong>
-          <Badge tone={agreementStatus === "AGREED" ? "success" : agreementStatus === "CHANGES_REQUESTED" ? "danger" : "warning"}>{agreementStatus.replaceAll("_", " ")}</Badge>
+          <Badge tone={agreementBadgeTone(agreementStatus)}>{agreementStatusLabel(agreementStatus)}</Badge>
         </div>
-        <p className="m-0 text-sm text-muted">{approvedCount}/{requiredCount} active members agreed. Every member, including the leader, must agree.</p>
+        {agreementStatus === "NO_OBJECTION" ? (
+          <p className="m-0 text-sm text-muted">
+            {approvedCount}/{requiredCount} active members agreed before the instructor graded. Members who did not respond are counted as raising no objection.
+          </p>
+        ) : (
+          <p className="m-0 text-sm text-muted">
+            {approvedCount}/{requiredCount} active members agreed. Every member, including the leader, should agree or request changes. The instructor can grade once the split is saved; anyone who has not responded by then is counted as raising no objection.
+          </p>
+        )}
         {canRespond && <div className="grid gap-2">
           <TextInput label="Reason when requesting changes" maxLength={1000} value={changeReason} onChange={(event) => setChangeReason(event.target.value)} />
           <div className="flex flex-wrap gap-2">

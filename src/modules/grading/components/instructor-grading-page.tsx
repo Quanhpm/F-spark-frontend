@@ -3,6 +3,7 @@
 import { useId, useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import {
+  ActionConfirmDialog,
   Badge,
   Button,
   Card,
@@ -49,8 +50,15 @@ function GradeModal({
   const column = matrix?.milestones.find((m) => m.milestoneId === milestoneId);
   const maxScore = column?.maxScore ?? 10;
   const isContributionsComplete = column?.contributionsComplete ?? false;
-  const contributionsAgreed = column?.contributionAgreementStatus === "AGREED";
-  const canGrade = !readOnly && isContributionsComplete && contributionsAgreed;
+  const agreementStatus = column?.contributionAgreementStatus ?? "NOT_SUBMITTED";
+  const changesRequested = agreementStatus === "CHANGES_REQUESTED";
+  // The split must be saved for every member; members who have not responded do not block grading,
+  // but an open request for changes does.
+  const canGrade =
+    !readOnly && isContributionsComplete && agreementStatus !== "NOT_SUBMITTED" && !changesRequested;
+  const silentCount = Math.max(0, (column?.requiredCount ?? 0) - (column?.approvedCount ?? 0));
+  const gradesWithoutFullAgreement = canGrade && !column?.graded && silentCount > 0;
+  const [confirmingGrade, setConfirmingGrade] = useState(false);
   const isModerated = Boolean(matrix?.moderation) && column?.moderated === true;
   
   const [score, setScore] = useState<string>(() =>
@@ -84,7 +92,7 @@ function GradeModal({
     }
     reopenMutation.mutate(reason, {
       onSuccess: () => {
-        toast.success("Contributions reopened. The group must agree again before you regrade.");
+        toast.success("Contributions reopened. The group can change its split and respond again before you regrade.");
         onClose();
       },
       onError: (err) => {
@@ -100,28 +108,32 @@ function GradeModal({
         ? `Score must be between 0 and ${maxScore}`
         : undefined;
 
+  const submitGrade = async () => {
+    if (parsedScore === null) return;
+    try {
+      await gradeMutation.mutateAsync({
+        score: parsedScore,
+        feedback: feedback.trim() || undefined,
+      });
+      toast.success("Grade submitted successfully.");
+      onClose();
+    } catch (err) {
+      toast.error(`Failed to submit grade: ${err instanceof Error ? err.message : "Unknown error"}`);
+      throw err;
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (scoreError || parsedScore === null) {
       toast.error(scoreError ?? "Enter a valid score.");
       return;
     }
-
-    gradeMutation.mutate(
-      {
-        score: parsedScore,
-        feedback: feedback.trim() || undefined,
-      },
-      {
-        onSuccess: () => {
-          toast.success("Grade submitted successfully.");
-          onClose();
-        },
-        onError: (err) => {
-          toast.error(`Failed to submit grade: ${err.message}`);
-        },
-      }
-    );
+    if (gradesWithoutFullAgreement) {
+      setConfirmingGrade(true);
+      return;
+    }
+    void submitGrade().catch(() => undefined);
   };
 
   return (
@@ -194,7 +206,13 @@ function GradeModal({
                           : "Not submitted"}
                       </Badge>
                       <Badge tone={decision === "AGREE" ? "success" : decision === "REQUEST_CHANGES" ? "danger" : "neutral"} size="sm">
-                        {decision === "AGREE" ? "Agreed" : decision === "REQUEST_CHANGES" ? "Changes requested" : "Pending"}
+                        {decision === "AGREE"
+                          ? "Agreed"
+                          : decision === "REQUEST_CHANGES"
+                            ? "Changes requested"
+                            : column?.graded
+                              ? "No objection"
+                              : "Pending"}
                       </Badge>
                     </div>
                   );
@@ -223,9 +241,34 @@ function GradeModal({
               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-800 flex items-start gap-2.5">
                 <AlertCircle className="size-5 shrink-0 mt-0.5 text-amber-600" />
                 <div>
-                  <h5 className="m-0 font-bold text-amber-950">Contribution chưa được toàn bộ thành viên đồng thuận</h5>
+                  {changesRequested && isContributionsComplete ? (
+                    <>
+                      <h5 className="m-0 font-bold text-amber-950">Có thành viên yêu cầu sửa tỷ lệ đóng góp</h5>
+                      <p className="mt-1 mb-0 text-xs text-amber-900 leading-normal font-medium">
+                        Nhóm trưởng cần lưu bản tỷ lệ mới trước khi chấm.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h5 className="m-0 font-bold text-amber-950">Nhóm chưa nộp đủ tỷ lệ đóng góp</h5>
+                      <p className="mt-1 mb-0 text-xs text-amber-900 leading-normal font-medium">
+                        Nhóm trưởng cần nhập % cho mọi thành viên trước khi chấm.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {gradesWithoutFullAgreement && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-800 flex items-start gap-2.5">
+                <AlertCircle className="size-5 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <h5 className="m-0 font-bold text-amber-950">
+                    Đã đồng ý {column?.approvedCount ?? 0}/{column?.requiredCount ?? 0}
+                  </h5>
                   <p className="mt-1 mb-0 text-xs text-amber-900 leading-normal font-medium">
-                    Đã đồng ý {column?.approvedCount ?? 0}/{column?.requiredCount ?? 0}. Nhóm trưởng cần nộp đủ tỷ lệ và mọi thành viên, kể cả nhóm trưởng, phải bấm Agree trước khi chấm.
+                    Bạn vẫn chấm được. Những thành viên chưa phản hồi sẽ được ghi nhận là No objection (không phản đối).
                   </p>
                 </div>
               </div>
@@ -280,8 +323,8 @@ function GradeModal({
                   <div>
                     <h5 className="m-0 text-sm font-bold text-foreground">Reopen contributions</h5>
                     <p className="mt-1 mb-0 text-xs text-muted">
-                      Removes this grade so the group can change its contribution split. Every member must agree
-                      again before you regrade. The current grade is kept in the history.
+                      Removes this grade so the group can change its contribution split and respond to it again.
+                      The current grade is kept in the history.
                     </p>
                   </div>
                   {reopening ? (
@@ -331,6 +374,16 @@ function GradeModal({
             </div>
           </form>
         )}
+      {confirmingGrade && (
+        <ActionConfirmDialog
+          confirmLabel="Grade anyway"
+          description={`${column?.approvedCount ?? 0} of ${column?.requiredCount ?? 0} members agreed to the contribution split. The ${silentCount} member${silentCount === 1 ? "" : "s"} who have not responded will be recorded as "No objection", and the group can no longer respond after you grade.`}
+          onClose={() => setConfirmingGrade(false)}
+          onConfirm={submitGrade}
+          pendingLabel="Submitting..."
+          title="Grade without full agreement?"
+        />
+      )}
     </ResponsiveDialog>
   );
 }

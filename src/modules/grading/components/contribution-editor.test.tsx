@@ -42,7 +42,13 @@ function member(studentId: number, name: string, percent: number, agreed: boolea
   };
 }
 
-function renderEditor(props: { agreementStatus?: "PENDING" | "AGREED" | "CHANGES_REQUESTED"; approvedCount?: number } = {}) {
+function renderEditor(
+  props: {
+    agreementStatus?: "PENDING" | "AGREED" | "CHANGES_REQUESTED" | "NO_OBJECTION";
+    approvedCount?: number;
+    isGraded?: boolean;
+  } = {},
+) {
   const approvedCount = props.approvedCount ?? 2;
   return render(
     <ContributionEditor
@@ -51,7 +57,7 @@ function renderEditor(props: { agreementStatus?: "PENDING" | "AGREED" | "CHANGES
       contributionRevision={2}
       currentStudentId={1}
       groupId={9}
-      isGraded={false}
+      isGraded={props.isGraded ?? false}
       leaderStudentId={1}
       members={[member(1, "Leader", 100, approvedCount > 0), member(2, "Member", 90, approvedCount > 1)]}
       milestoneId={5}
@@ -98,6 +104,13 @@ describe("ContributionEditor", () => {
     fireEvent.change(screen.getByLabelText("Member contribution percentage"), { target: { value: "80" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Contributions" }));
     await waitFor(() => expect(mocks.saved).toHaveLength(1));
+  });
+
+  it("tells the group that members who did not respond before grading raised no objection", () => {
+    renderEditor({ agreementStatus: "NO_OBJECTION", approvedCount: 1, isGraded: true });
+    expect(screen.getByText("No objection")).toBeInTheDocument();
+    expect(screen.getByText(/Members who did not respond are counted as raising no objection/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agree" })).not.toBeInTheDocument();
   });
 
   it("lets the leader resend the same split after a member asked for changes", () => {
