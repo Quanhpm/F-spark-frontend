@@ -188,7 +188,9 @@ export type ContributionAgreementDto = {
   respondedAt: ISODateTimeString;
 };
 
-export type UngradedReason = "READY_TO_GRADE" | "CHANGES_REQUESTED" | "CONTRIBUTIONS_MISSING";
+export type GroupProgressStatus = "GRADED" | "READY_TO_GRADE" | "CHANGES_REQUESTED" | "CONTRIBUTIONS_MISSING";
+
+export type UngradedReason = Exclude<GroupProgressStatus, "GRADED">;
 
 export type GradingProgressInstructor = {
   instructorId: number;
@@ -198,12 +200,13 @@ export type GradingProgressInstructor = {
   gradedGroups: number;
 };
 
-export type GradingProgressUngradedGroup = {
+export type GradingProgressGroup = {
   groupId: number;
   groupNo: string | null;
   groupName: string | null;
+  instructorId: number;
   instructorName: string | null;
-  reason: UngradedReason;
+  status: GroupProgressStatus;
 };
 
 export type GradingProgressMilestone = {
@@ -214,7 +217,8 @@ export type GradingProgressMilestone = {
   changesRequested: number;
   contributionsMissing: number;
   instructors: GradingProgressInstructor[];
-  ungradedGroups: GradingProgressUngradedGroup[];
+  /** Every group of the milestone, graded or not, with its status. */
+  groups: GradingProgressGroup[];
   /** One of the course's standard milestones (Checkpoint 1-4 / Outcome 1-3). */
   standard: boolean;
   /** The course's final, moderated milestone (Checkpoint 4 / Outcome 3). */
