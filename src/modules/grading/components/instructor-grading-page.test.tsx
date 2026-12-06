@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InstructorGradingPage } from "./instructor-grading-page";
+import { InstructorGradingPage, scrollPageUntilMatrixVisible } from "./instructor-grading-page";
 
 const mocks = vi.hoisted(() => ({
   reopened: [] as string[],
@@ -103,6 +103,56 @@ vi.mock("@/modules/dashboards", () => ({
 vi.mock("@/modules/groups", () => ({
   useInstructorGroups: () => ({ data: { data: [{ courseCode: "EXE101", term: "FA26" }] } }),
 }));
+
+describe("scrollPageUntilMatrixVisible", () => {
+  function matrixBox(top: number, bottom: number) {
+    const node = document.createElement("div");
+    node.getBoundingClientRect = () => ({ bottom, top } as DOMRect);
+    const cleanup = scrollPageUntilMatrixVisible(node);
+    return { cleanup, node };
+  }
+
+  function wheel(node: HTMLElement, deltaY: number) {
+    const event = new WheelEvent("wheel", { cancelable: true, deltaY });
+    node.dispatchEvent(event);
+    return event;
+  }
+
+  it("scrolls the page first while the bottom of the matrix is below the window", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
+    const { cleanup, node } = matrixBox(500, 1160);
+
+    expect(wheel(node, 100).defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 100 });
+    // Only as far as needed to bring the bottom edge into view.
+    wheel(node, 400);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 260 });
+    cleanup?.();
+    vi.restoreAllMocks();
+  });
+
+  it("scrolls the page back first while the top of the matrix is above the window", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
+    const { node } = matrixBox(-80, 800);
+
+    expect(wheel(node, -200).defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: -80 });
+    vi.restoreAllMocks();
+  });
+
+  it("lets the matrix scroll on its own once it is fully on screen", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(900);
+    const { node } = matrixBox(20, 880);
+
+    expect(wheel(node, 100).defaultPrevented).toBe(false);
+    expect(wheel(node, -100).defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+});
 
 describe("InstructorGradingPage", () => {
   beforeEach(() => {

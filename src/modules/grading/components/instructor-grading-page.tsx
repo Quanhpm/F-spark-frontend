@@ -414,6 +414,32 @@ function formatMatrixScore(value: number | null | undefined) {
   }).format(value);
 }
 
+/**
+ * The matrix scrolls inside its own box. A wheel over it scrolls the page first until the whole
+ * box is on screen, so its last rows and horizontal scrollbar are never left below the window
+ * edge (behind the taskbar) while the box scrolls on its own.
+ */
+export function scrollPageUntilMatrixVisible(node: HTMLDivElement | null) {
+  if (!node) return;
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey) return;
+    const delta =
+      event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * window.innerHeight : event.deltaY;
+    const rect = node.getBoundingClientRect();
+    const hiddenBelow = rect.bottom - window.innerHeight;
+    const hiddenAbove = -rect.top;
+    if (delta > 0 && hiddenBelow > 1) {
+      event.preventDefault();
+      window.scrollBy({ top: Math.min(delta, hiddenBelow) });
+    } else if (delta < 0 && hiddenAbove > 1) {
+      event.preventDefault();
+      window.scrollBy({ top: Math.max(delta, -hiddenAbove) });
+    }
+  };
+  node.addEventListener("wheel", onWheel, { passive: false });
+  return () => node.removeEventListener("wheel", onWheel);
+}
+
 export function InstructorGradingPage({
   initialGroupId,
   initialMilestoneId,
@@ -657,7 +683,12 @@ export function InstructorGradingPage({
               </div>
             </CardContent>
 
-            <div className="max-h-[70vh] overflow-auto border-t border-border">
+            {/* Never taller than the window, so the whole box fits on screen. */}
+            <div
+              className="max-h-[calc(100dvh-5rem)] overflow-auto border-t border-border min-[761px]:max-h-[calc(100dvh-2rem)]"
+              data-testid="grading-matrix-scroll"
+              ref={scrollPageUntilMatrixVisible}
+            >
             <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
