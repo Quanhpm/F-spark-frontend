@@ -108,7 +108,10 @@ describe("ContributionEditor", () => {
 
   it("tells the group that members who did not respond before grading raised no objection", () => {
     renderEditor({ agreementStatus: "NO_OBJECTION", approvedCount: 1, isGraded: true });
-    expect(screen.getByText("No objection")).toBeInTheDocument();
+    // The milestone status, and the member who never responded.
+    expect(screen.getAllByText("No objection")).toHaveLength(2);
+    expect(screen.getByText("Agreed")).toBeInTheDocument();
+    expect(screen.queryByText("Pending agreement")).not.toBeInTheDocument();
     expect(screen.getByText(/Members who did not respond are counted as raising no objection/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Agree" })).not.toBeInTheDocument();
   });

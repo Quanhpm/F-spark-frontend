@@ -173,7 +173,13 @@ export function ContributionEditor({
                   {member.studentCode}
                 </p>
                 <Badge size="sm" tone={memberScore?.agreementDecision === "AGREE" ? "success" : memberScore?.agreementDecision === "REQUEST_CHANGES" ? "danger" : "neutral"}>
-                  {memberScore?.agreementDecision === "AGREE" ? "Agreed" : memberScore?.agreementDecision === "REQUEST_CHANGES" ? "Changes requested" : "Pending agreement"}
+                  {memberScore?.agreementDecision === "AGREE"
+                    ? "Agreed"
+                    : memberScore?.agreementDecision === "REQUEST_CHANGES"
+                      ? "Changes requested"
+                      : isGraded
+                        ? "No objection"
+                        : "Pending agreement"}
                 </Badge>
                 {memberScore?.agreementReason && <p className="m-0 mt-1 text-xs text-red-700">{memberScore.agreementReason}</p>}
               </div>
