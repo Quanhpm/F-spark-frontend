@@ -41,10 +41,30 @@ function errorMessage(error: unknown, fallback: string) {
 /** Courses whose final milestone (Checkpoint 4 / Outcome 3) is moderated. */
 const MODERATED_COURSES = ["EXE101", "EXE201"] as const;
 
+/** The only course whose students have FAP class lecturers grading their attendance. */
+const FAP_CLASS_COURSE = "EXE101";
+
 const inputClassName =
   "h-10 rounded-lg border border-border bg-surface px-3 text-sm text-foreground outline-none focus:border-brand-secondary";
 
 function PolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
+  if (policy.courseCode.toUpperCase() !== FAP_CLASS_COURSE) {
+    return (
+      <tr className="border-b border-border last:border-0">
+        <td className="py-2 pr-3 font-medium text-foreground">{policy.courseCode}</td>
+        <td className="py-2 pr-3 text-muted">{policy.groupCount}</td>
+        <td className="py-2 pr-3 text-muted">0%</td>
+        <td className="py-2 pr-3 text-muted">100%</td>
+        <td className="py-2 pr-3 text-xs text-muted" colSpan={2}>
+          No FAP classes; graded on milestones only
+        </td>
+      </tr>
+    );
+  }
+  return <EditablePolicyRow policy={policy} />;
+}
+
+function EditablePolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
   const [value, setValue] = useState(String(policy.attendanceWeight));
   const updateMutation = useUpdateGradePolicy();
   const parsed = Number(value);
@@ -275,7 +295,9 @@ export function AdminGradingSetupPage() {
   const term = selectedTerm?.code ?? "";
   const policiesQuery = useGradePolicies(term);
   const policies = policiesQuery.data?.data ?? [];
-  const attendanceCourses = policies.filter((policy) => policy.attendanceWeight > 0);
+  const attendanceCourses = policies.filter(
+    (policy) => policy.courseCode.toUpperCase() === FAP_CLASS_COURSE && policy.attendanceWeight > 0,
+  );
   const seedMutation = useSeedDefaultMilestones();
   const [seedResult, setSeedResult] = useState<DefaultMilestoneSeedResultDto | null>(null);
 
@@ -324,7 +346,7 @@ export function AdminGradingSetupPage() {
 
           <Card>
             <CardHeader
-              description="The milestones of each grading instructor may add up to 100% minus the attendance share. Use 0% for courses graded on the project only (EXE201)."
+              description="The milestones of each grading instructor may add up to 100% minus the attendance share. Only EXE101 counts FAP class attendance; EXE201 is graded on its milestones only."
               title="Attendance share of the final score"
             />
             <CardContent>
