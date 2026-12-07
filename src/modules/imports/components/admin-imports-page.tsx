@@ -798,8 +798,11 @@ export function AdminImportsPage() {
 
               {uploadTarget === "student-accounts" && (
                 <p className="mt-3 mb-0 text-sm text-muted">
-                  GroupName is saved as the student&apos;s class name. This
-                  import does not create project groups or memberships.
+                  GroupName is the FAP class code. For EXE101 rows, fill
+                  Lecturer with the FAP class lecturer&apos;s instructor code:
+                  the student joins that FAP class in the open term. Leave
+                  Lecturer empty for EXE201. This import does not create
+                  project groups or memberships.
                 </p>
               )}
 
