@@ -40,8 +40,8 @@ describe("AdminGradingSetupPage", () => {
   it("uses FAP classes and an attendance share for EXE101 only", () => {
     render(<AdminGradingSetupPage />);
 
-    expect(screen.getByLabelText("Attendance share for EXE101")).toHaveValue("15");
-    expect(screen.queryByLabelText("Attendance share for EXE201")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Constructivism share for EXE101")).toHaveValue("15");
+    expect(screen.queryByLabelText("Constructivism share for EXE201")).not.toBeInTheDocument();
     expect(screen.getByText("No FAP classes; graded on milestones only")).toBeInTheDocument();
     expect(screen.getByText("FAP classes · EXE101")).toBeInTheDocument();
     expect(screen.queryByText("FAP classes · EXE201")).not.toBeInTheDocument();

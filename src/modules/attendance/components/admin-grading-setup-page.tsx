@@ -74,9 +74,9 @@ function EditablePolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
   async function handleSave() {
     try {
       await updateMutation.mutateAsync({ courseCode: policy.courseCode, term: policy.term, weight: parsed });
-      toast.success(`${policy.courseCode}: attendance is now ${parsed}% of the final score.`);
+      toast.success(`${policy.courseCode}: Constructivism is now ${parsed}% of the final score.`);
     } catch (error) {
-      toast.error(errorMessage(error, "Unable to save the attendance share."));
+      toast.error(errorMessage(error, "Unable to save the Constructivism share."));
     }
   }
 
@@ -87,7 +87,7 @@ function EditablePolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
       <td className="py-2 pr-3">
         <div className="flex items-center gap-2">
           <input
-            aria-label={`Attendance share for ${policy.courseCode}`}
+            aria-label={`Constructivism share for ${policy.courseCode}`}
             className={`${inputClassName} w-20`}
             inputMode="numeric"
             onChange={(event) => setValue(event.target.value)}
@@ -220,7 +220,7 @@ function FapClassesCard({ term, courseCode, termOpen }: { term: string; courseCo
             </Button>
           </div>
         }
-        description="Each student's FAP class lecturer grades their attendance. Classes come from the group list column “Mã lớp & GV FAP”; assign the students it could not match by hand. Hand assignments are kept when the list is imported again."
+        description="Each student's FAP class lecturer grades their Constructivism score. Classes come from the group list column “Mã lớp & GV FAP”; assign the students it could not match by hand. Hand assignments are kept when the list is imported again."
         title={`FAP classes · ${courseCode}`}
       />
       <CardContent>
@@ -314,7 +314,7 @@ export function AdminGradingSetupPage() {
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader
-        description="Set how much of each course's final score comes from FAP class attendance, create the standard milestones, moderate the final milestone, and check that every student has a FAP class lecturer."
+        description="Set how much of each course's final score comes from the FAP class Constructivism score, create the standard milestones, moderate the final milestone, and check that every student has a FAP class lecturer."
         eyebrow="Admin"
         title="Grading setup"
       />
@@ -346,8 +346,8 @@ export function AdminGradingSetupPage() {
 
           <Card>
             <CardHeader
-              description="The milestones of each grading instructor may add up to 100% minus the attendance share. Only EXE101 counts FAP class attendance; EXE201 is graded on its milestones only."
-              title="Attendance share of the final score"
+              description="The milestones of each grading instructor may add up to 100% minus the Constructivism share. Only EXE101 counts the FAP class Constructivism score; EXE201 is graded on its milestones only."
+              title="Constructivism share of the final score"
             />
             <CardContent>
               {policiesQuery.isLoading ? (
@@ -361,7 +361,7 @@ export function AdminGradingSetupPage() {
                       <tr className="border-b border-border text-left text-xs text-muted">
                         <th className="py-2 pr-3 font-medium">Course</th>
                         <th className="py-2 pr-3 font-medium">Groups</th>
-                        <th className="py-2 pr-3 font-medium">Attendance</th>
+                        <th className="py-2 pr-3 font-medium">Constructivism</th>
                         <th className="py-2 pr-3 font-medium">Milestones up to</th>
                         <th className="py-2 pr-3 font-medium">Status</th>
                         <th className="py-2" />
@@ -413,7 +413,7 @@ export function AdminGradingSetupPage() {
             />
           ))}
           {!policiesQuery.isLoading && attendanceCourses.length === 0 && (
-            <Badge tone="neutral">No course in {term} counts attendance, so FAP classes are not needed.</Badge>
+            <Badge tone="neutral">No course in {term} counts Constructivism, so FAP classes are not needed.</Badge>
           )}
         </>
       )}

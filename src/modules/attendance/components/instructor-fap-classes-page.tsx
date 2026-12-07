@@ -85,9 +85,9 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
     try {
       await saveMutation.mutateAsync({ ...scope, scores: changes });
       setDrafts({});
-      toast.success(`Saved ${changes.length} attendance score${changes.length === 1 ? "" : "s"}.`);
+      toast.success(`Saved ${changes.length} Constructivism score${changes.length === 1 ? "" : "s"}.`);
     } catch (error) {
-      toast.error(errorMessage(error, "Unable to save attendance scores."));
+      toast.error(errorMessage(error, "Unable to save Constructivism scores."));
     }
   }
 
@@ -99,7 +99,7 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
       setDrafts({});
       toast.success(`Imported ${response.data.updated} score${response.data.updated === 1 ? "" : "s"}.`);
     } catch (error) {
-      toast.error(errorMessage(error, "Unable to import the attendance file."));
+      toast.error(errorMessage(error, "Unable to import the Constructivism file."));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -108,7 +108,7 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
   async function handleTemplate() {
     try {
       const blob = await downloadAttendanceTemplate(scope);
-      downloadBlob(blob, `attendance-${overview.courseCode}-${overview.term}.xlsx`);
+      downloadBlob(blob, `constructivism-${overview.courseCode}-${overview.term}.xlsx`);
     } catch (error) {
       toast.error(errorMessage(error, "Unable to download the template."));
     }
@@ -141,13 +141,13 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
             </Button>
           </div>
         }
-        description={`Attendance is ${overview.attendanceWeight}% of the final ${overview.courseCode} score. Enter 0–10 for each student of your FAP class, even if their group is graded by another instructor. Import takes the grade sheet layout (RollNumber, Fullname, Email, SubjectCode, GroupName, Constructivism), the same as the Template.`}
+        description={`Constructivism is ${overview.attendanceWeight}% of the final ${overview.courseCode} score. Enter 0–10 for each student of your FAP class, even if their group is graded by another instructor. Import takes the grade sheet layout (RollNumber, Fullname, Email, SubjectCode, GroupName, Constructivism), the same as the Template.`}
         title={`${overview.courseCode} · ${overview.term}`}
       />
       <CardContent>
         <input
           accept=".xlsx,.csv"
-          aria-label="Attendance file"
+          aria-label="Constructivism file"
           className="hidden"
           onChange={(event) => handleImport(event.target.files?.[0])}
           ref={fileInputRef}
@@ -155,7 +155,7 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
         />
         {!overview.editable && (
           <p className="m-0 mb-4 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">
-            This term is closed. Attendance scores can be viewed but not changed.
+            This term is closed. Constructivism scores can be viewed but not changed.
           </p>
         )}
         {importResult && importResult.errors.length > 0 && (
@@ -221,7 +221,7 @@ function ClassScoresCard({ overview }: { overview: FapClassOverviewDto }) {
                     <td className="py-2">
                       <input
                         aria-invalid={invalid}
-                        aria-label={`Attendance score for ${student.studentCode}`}
+                        aria-label={`Constructivism score for ${student.studentCode}`}
                         className={cn(
                           "h-10 w-28 rounded-lg border bg-surface px-3 text-sm text-foreground outline-none focus:border-brand-secondary",
                           invalid ? "border-red-500" : "border-border",
@@ -257,7 +257,7 @@ export function InstructorFapClassesPage() {
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader
-        description="Grade attendance for the students of your FAP classes. Students in one project group can come from different FAP classes; each FAP class lecturer grades their own students."
+        description="Grade Constructivism for the students of your FAP classes. Students in one project group can come from different FAP classes; each FAP class lecturer grades their own students."
         eyebrow="Instructor"
         title="FAP classes"
       />
@@ -271,7 +271,7 @@ export function InstructorFapClassesPage() {
         />
       ) : courses.length === 0 ? (
         <EmptyState
-          description="You have no FAP class students in a course that counts attendance. Ask the administrator if your class list is missing."
+          description="You have no FAP class students in a course that counts Constructivism. Ask the administrator if your class list is missing."
           title="No FAP classes to grade"
         />
       ) : (
@@ -293,7 +293,7 @@ export function InstructorFapClassesPage() {
           )}
           {selected && (
             <div className="flex flex-wrap gap-2">
-              <Badge tone="brand">Attendance {selected.attendanceWeight}%</Badge>
+              <Badge tone="brand">Constructivism {selected.attendanceWeight}%</Badge>
               <Badge tone={selected.termOpen ? "success" : "neutral"}>{selected.termOpen ? "Term open" : "Term closed"}</Badge>
             </div>
           )}

@@ -5,5 +5,5 @@ export type * from "./types";
 
 export const ATTENDANCE_MODULE = {
   key: "attendance",
-  label: "FAP class attendance",
+  label: "FAP class Constructivism",
 } as const;

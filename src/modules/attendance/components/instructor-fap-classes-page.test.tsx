@@ -78,7 +78,7 @@ describe("InstructorFapClassesPage", () => {
     expect(screen.queryByText("SE190268")).not.toBeInTheDocument();
     expect(screen.getByText("Graded by Thầy Huy")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Attendance score for SE184082"), { target: { value: "6,5" } });
+    fireEvent.change(screen.getByLabelText("Constructivism score for SE184082"), { target: { value: "6,5" } });
     fireEvent.click(screen.getByRole("button", { name: /Save \(1\)/ }));
     await screen.findByText("SE183415");
     expect(mocks.saved).toEqual([{ courseCode: "EXE101", scores: [{ score: 6.5, studentId: 2 }], term: "FA26" }]);
@@ -91,7 +91,7 @@ describe("InstructorFapClassesPage", () => {
     mocks.overview = overview(false);
     render(<InstructorFapClassesPage />);
     expect(screen.getByText(/This term is closed/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Attendance score for SE183415")).toBeDisabled();
+    expect(screen.getByLabelText("Constructivism score for SE183415")).toBeDisabled();
     expect(screen.getByRole("button", { name: /Import/ })).toBeDisabled();
   });
 });

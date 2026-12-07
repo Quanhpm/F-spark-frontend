@@ -189,7 +189,7 @@ function GradeModal({
                         <span className="text-xs text-muted ml-2 font-mono">{member.studentCode}</span>
                         {(matrix?.attendanceWeight ?? 0) > 0 && (
                           <span className="block text-xs text-muted">
-                            Attendance ({member.fapClassCode ?? "no FAP class"}):{" "}
+                            Constructivism ({member.fapClassCode ?? "no FAP class"}):{" "}
                             {member.attendanceScore !== null ? `${member.attendanceScore}/10` : "not graded yet"}
                           </span>
                         )}
