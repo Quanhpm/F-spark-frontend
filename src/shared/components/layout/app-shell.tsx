@@ -71,7 +71,7 @@ type AdminNavGroup = {
   label: string;
 };
 
-const ADMIN_VERSION_LABEL = "Version 21" as const;
+const ADMIN_VERSION_LABEL = "Version 22" as const;
 
 function AdminVersionBadge() {
   return (
