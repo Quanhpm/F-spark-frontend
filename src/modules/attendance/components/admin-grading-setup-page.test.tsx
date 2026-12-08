@@ -23,6 +23,7 @@ vi.mock("@/modules/feedback", () => ({
 }));
 
 vi.mock("@/modules/grading", () => ({
+  CourseHeadsCard: () => null,
   GradeModerationCard: () => null,
   GradingProgressCard: () => null,
 }));

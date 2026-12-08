@@ -236,3 +236,20 @@ export type GradingProgressDto = {
   term: string;
   courses: GradingProgressCourse[];
 };
+
+/** A course and its head of subject; the instructor fields are null when the course has none. */
+export type CourseHeadDto = {
+  courseCode: string;
+  instructorId: number | null;
+  /** The instructor's account id, which the admin sends to pick a head. */
+  accountId: number | null;
+  instructorCode: string | null;
+  instructorName: string | null;
+  instructorEmail: string | null;
+  assignedAt: string | null;
+};
+
+export type CourseHeadScope = {
+  term: string;
+  courseCode: string;
+};

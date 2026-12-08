@@ -16,6 +16,12 @@ const navigationState = vi.hoisted(() => ({
   pathname: "/admin/users",
 }));
 
+const headState = vi.hoisted(() => ({ courses: [] as string[] }));
+
+vi.mock("@/modules/grading/hooks", () => ({
+  useHeadedCourses: (enabled: boolean) => ({ data: enabled ? { data: headState.courses } : undefined }),
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => navigationState.pathname,
 }));
@@ -70,6 +76,7 @@ describe("AppShell route guard", () => {
     authState.hydrated = false;
     authState.session = null;
     navigationState.pathname = "/admin/users";
+    headState.courses = [];
   });
 
   it("keeps protected content hidden while auth is hydrating", () => {
@@ -216,6 +223,26 @@ describe("AppShell route guard", () => {
       "href",
       "/student/notifications",
     );
+  });
+
+  it("shows Course overview after Grading only to a head of subject", () => {
+    authState.hydrated = true;
+    authState.session = {
+      expiresAt: Date.now() + 60_000,
+      user: { email: "lecturer@fpt.edu.vn", mustChangePassword: false, role: "INSTRUCTOR" },
+    };
+    navigationState.pathname = "/instructor/grading";
+
+    const { unmount } = render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+    expect(screen.queryAllByRole("link", { name: "Course overview" })).toHaveLength(0);
+    unmount();
+
+    headState.courses = ["EXE101"];
+    render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+    const nav = screen.getByRole("navigation", { name: "Workspace navigation" });
+    const labels = within(nav).getAllByRole("link").map((link) => link.textContent);
+    expect(labels.indexOf("Course overview")).toBe(labels.indexOf("Grading") + 1);
+    expect(within(nav).getByRole("link", { name: "Course overview" })).toHaveAttribute("href", "/instructor/course-overview");
   });
 
   it("blocks a valid session from a different role", () => {

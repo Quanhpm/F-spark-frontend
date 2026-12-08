@@ -13,6 +13,8 @@ import type {
   GradeModerationScope,
   GradeModerationSetting,
   GradingProgressDto,
+  CourseHeadDto,
+  CourseHeadScope,
 } from "../types";
 
 export function gradeGroup(
@@ -90,4 +92,24 @@ export function selectModeratedMilestone(scope: GradeModerationScope, milestoneI
 /** Per course and milestone: groups graded, and why the others are not graded yet. */
 export function getGradingProgress(term: string) {
   return apiGet<ApiResponse<GradingProgressDto>>("/api/admin/grading-progress", { query: { term } });
+}
+
+export function getCourseHeads() {
+  return apiGet<ApiResponse<CourseHeadDto[]>>("/api/admin/course-heads");
+}
+
+export function assignCourseHead(courseCode: string, accountId: number | null) {
+  return apiPut<ApiResponse<CourseHeadDto>>(`/api/admin/course-heads/${encodeURIComponent(courseCode)}`, { accountId });
+}
+
+export function getHeadedCourses() {
+  return apiGet<ApiResponse<string[]>>("/api/instructor/head/courses");
+}
+
+export function getHeadGradingProgress(scope: CourseHeadScope) {
+  return apiGet<ApiResponse<GradingProgressDto>>("/api/instructor/head/grading-progress", { query: scope });
+}
+
+export function exportCourseGrades(scope: CourseHeadScope) {
+  return apiDownload("/api/instructor/head/grades/export.xlsx", { query: scope });
 }

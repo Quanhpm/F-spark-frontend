@@ -11,6 +11,7 @@ import {
   FileImage,
   ClipboardCheck,
   ClipboardList,
+  Crown,
   Database,
   LayoutDashboard,
   LogOut,
@@ -40,6 +41,7 @@ import {
   NotificationBell,
   NotificationCenterProvider,
 } from "@/modules/notifications";
+import { useHeadedCourses } from "@/modules/grading/hooks";
 import { WebPushProvider } from "@/modules/push";
 import {
   ChatCenterProvider,
@@ -184,6 +186,13 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
 };
 
+/** Only a head of subject sees it, right after Grading. */
+const COURSE_OVERVIEW_ITEM: NavItem = {
+  href: "/instructor/course-overview",
+  icon: Crown,
+  label: "Course overview",
+};
+
 function isNavItemActive(item: NavItem, pathname: string) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
@@ -212,6 +221,8 @@ function WorkspaceNavigation({
   role,
 }: WorkspaceNavigationProps) {
   const { unreadCount } = useChatCenter();
+  const headedCoursesQuery = useHeadedCourses(role === "INSTRUCTOR");
+  const isCourseHead = role === "INSTRUCTOR" && (headedCoursesQuery.data?.data.length ?? 0) > 0;
   const navClassName = "grid min-w-0 content-start gap-1.5";
   const linkClassName = cn(
     "flex min-w-0 items-center rounded-xl text-sm font-medium text-muted transition-[background,color] duration-[160ms] ease-in-out hover:bg-background hover:text-foreground",
@@ -251,7 +262,11 @@ function WorkspaceNavigation({
         aria-label={mobile ? "Mobile navigation links" : "Workspace navigation"}
         className={navClassName}
       >
-        {NAV_ITEMS[role].map((item) => renderLink(item))}
+        {NAV_ITEMS[role].flatMap((item) =>
+          isCourseHead && item.href === "/instructor/grading"
+            ? [renderLink(item), renderLink(COURSE_OVERVIEW_ITEM)]
+            : [renderLink(item)],
+        )}
       </nav>
     );
   }

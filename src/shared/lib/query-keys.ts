@@ -149,6 +149,10 @@ export const queryKeys = {
     moderation: (term: string, courseCode: string, preview: QueryFilters | null) =>
       [...queryKeys.grading.all, "moderation", term, courseCode, preview] as const,
     progress: (term: string) => [...queryKeys.grading.all, "progress", term] as const,
+    courseHeads: () => [...queryKeys.grading.all, "course-heads"] as const,
+    headedCourses: () => [...queryKeys.grading.all, "headed-courses"] as const,
+    headProgress: (term: string, courseCode: string) =>
+      [...queryKeys.grading.all, "head-progress", term, courseCode] as const,
     milestoneContributions: (groupId: number, milestoneId: number) =>
       [...queryKeys.grading.all, "groups", groupId, "milestones", milestoneId, "contributions"] as const,
   },

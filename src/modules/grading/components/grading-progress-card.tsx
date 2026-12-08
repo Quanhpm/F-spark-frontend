@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Badge, Button, Card, CardContent, CardHeader, EmptyState, LoadingState } from "@/shared/components";
 import { ApiError, cn } from "@/shared/lib";
 
-import { useGradingProgress } from "../hooks";
+import { useGradingProgress, useHeadGradingProgress } from "../hooks";
 import type {
   GradingProgressCourse,
   GradingProgressInstructor,
@@ -337,8 +337,40 @@ function CourseProgress({ course }: { course: GradingProgressCourse }) {
   );
 }
 
+type ProgressQuery = ReturnType<typeof useGradingProgress>;
+
 export function GradingProgressCard({ term }: { term: string }) {
   const progressQuery = useGradingProgress(term);
+  return (
+    <GradingProgressPanel
+      description="Groups graded in each checkpoint and outcome, across every grading instructor. Select a milestone to see each instructor's progress and the groups not graded yet."
+      progressQuery={progressQuery}
+      term={term}
+    />
+  );
+}
+
+/** The same progress, limited to the course the signed-in instructor is head of subject of. */
+export function HeadGradingProgressCard({ courseCode, term }: { courseCode: string; term: string }) {
+  const progressQuery = useHeadGradingProgress({ courseCode, term });
+  return (
+    <GradingProgressPanel
+      description={`Groups graded in each milestone of ${courseCode}, across every grading instructor. Select a milestone to see each instructor's progress and the groups not graded yet.`}
+      progressQuery={progressQuery}
+      term={term}
+    />
+  );
+}
+
+function GradingProgressPanel({
+  description,
+  progressQuery,
+  term,
+}: {
+  description: string;
+  progressQuery: ProgressQuery;
+  term: string;
+}) {
   const courses = progressQuery.data?.data.courses ?? [];
 
   return (
@@ -355,7 +387,7 @@ export function GradingProgressCard({ term }: { term: string }) {
             {progressQuery.isFetching ? "Refreshing..." : "Refresh"}
           </Button>
         }
-        description="Groups graded in each checkpoint and outcome, across every grading instructor. Select a milestone to see each instructor's progress and the groups not graded yet."
+        description={description}
         title="Grading progress"
       />
       <CardContent>

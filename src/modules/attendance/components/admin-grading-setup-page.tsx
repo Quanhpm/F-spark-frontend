@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useAcademicTerms } from "@/modules/feedback";
-import { GradeModerationCard, GradingProgressCard } from "@/modules/grading";
+import { CourseHeadsCard, GradeModerationCard, GradingProgressCard } from "@/modules/grading";
 import {
   Badge,
   Button,
@@ -417,6 +417,8 @@ export function AdminGradingSetupPage() {
           )}
         </>
       )}
+
+      <CourseHeadsCard />
     </div>
   );
 }

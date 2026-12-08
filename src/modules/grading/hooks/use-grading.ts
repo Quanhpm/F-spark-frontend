@@ -1,7 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/lib";
 import {
+  assignCourseHead,
+  exportCourseGrades,
   exportGrades,
+  getCourseHeads,
+  getHeadedCourses,
+  getHeadGradingProgress,
   getGradeModeration,
   getGradingProgress,
   getGroupGradeMatrix,
@@ -14,6 +19,7 @@ import {
   selectModeratedMilestone,
 } from "../api";
 import type {
+  CourseHeadScope,
   ExportGradesQuery,
   GradeModerationScope,
   GradeModerationSetting,
@@ -148,5 +154,58 @@ export function useGradingProgress(term: string) {
     enabled: Boolean(term),
     queryFn: () => getGradingProgress(term),
     queryKey: queryKeys.grading.progress(term),
+  });
+}
+
+export function useCourseHeads() {
+  return useQuery({
+    queryFn: getCourseHeads,
+    queryKey: queryKeys.grading.courseHeads(),
+  });
+}
+
+export function useAssignCourseHead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ courseCode, accountId }: { courseCode: string; accountId: number | null }) =>
+      assignCourseHead(courseCode, accountId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.grading.courseHeads() });
+    },
+  });
+}
+
+/** Courses the signed-in instructor is head of subject of; only asked for instructors. */
+export function useHeadedCourses(enabled = true) {
+  return useQuery({
+    enabled,
+    queryFn: getHeadedCourses,
+    queryKey: queryKeys.grading.headedCourses(),
+    staleTime: 60_000,
+  });
+}
+
+export function useHeadGradingProgress(scope: CourseHeadScope) {
+  return useQuery({
+    enabled: Boolean(scope.term && scope.courseCode),
+    queryFn: () => getHeadGradingProgress(scope),
+    queryKey: queryKeys.grading.headProgress(scope.term, scope.courseCode),
+    retry: false,
+  });
+}
+
+export function useExportCourseGrades() {
+  return useMutation({
+    mutationFn: (scope: CourseHeadScope) => exportCourseGrades(scope),
+    onSuccess: (blob, scope) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `grades-${scope.term}-${scope.courseCode}-all-groups.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    },
   });
 }
