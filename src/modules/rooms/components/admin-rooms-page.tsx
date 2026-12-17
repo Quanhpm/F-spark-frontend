@@ -343,11 +343,17 @@ function WeekScheduleCard() {
               <EmptyState description={errorMessage(weekQuery.error, "Unable to load the slots.")} title="Unable to load" />
             ) : (
               <RoomWeekGrid
+                availableHint="Edit"
                 dayAction={(dayIso) => (
-                  <Button aria-label={`Add slot on ${dayIso}`} onClick={() => openAdd(dayIso)} size="sm" variant="ghost">
+                  <button
+                    aria-label={`Add slot on ${dayIso}`}
+                    className="grid size-7 shrink-0 place-items-center rounded-lg border border-border bg-surface text-muted transition-colors hover:border-brand-primary hover:text-brand-primary"
+                    onClick={() => openAdd(dayIso)}
+                    title="Add slot"
+                    type="button"
+                  >
                     <Plus size={14} />
-                    Add slot
-                  </Button>
+                  </button>
                 )}
                 onSlotClick={openSlot}
                 slots={weekQuery.data?.data.slots ?? []}

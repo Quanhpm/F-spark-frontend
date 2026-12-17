@@ -112,14 +112,6 @@ export function StaffRoomsPage() {
                 rooms={rooms}
                 weekStart={weekStart}
               />
-              <div className="flex flex-wrap gap-4 text-xs text-muted">
-                <span className="flex items-center gap-1.5">
-                  <span className="size-3 rounded border border-emerald-300 bg-emerald-50" /> Available
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="size-3 rounded border border-border bg-[#eef0f3]" /> Booked
-                </span>
-              </div>
               {weekQuery.isLoading ? (
                 <LoadingState title="Loading slots" />
               ) : weekQuery.isError ? (

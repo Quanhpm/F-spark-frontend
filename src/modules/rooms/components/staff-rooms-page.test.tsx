@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/shared/lib";
 
@@ -97,10 +97,20 @@ describe("StaffRoomsPage", () => {
   it("shows available and booked slots; past available slots cannot be picked", () => {
     render(<StaffRoomsPage />);
 
-    expect(screen.getByLabelText("Room")).toHaveValue("7");
+    expect(screen.getByRole("button", { name: "Room 201", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Week timetable" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /07:00–08:30 available/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /08:45–10:15 available/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /10:30–12:00 booked/ })).toHaveTextContent("Group 12");
+  });
+
+  it("counts the week's available, booked and past slots", () => {
+    render(<StaffRoomsPage />);
+
+    const summary = screen.getByRole("group", { name: "Week summary" });
+    for (const label of ["Available", "Booked", "Past"]) {
+      expect(within(summary).getByText(label).nextElementSibling).toHaveTextContent("1");
+    }
   });
 
   it("confirms a booking with who it is for and a note", async () => {
@@ -130,8 +140,9 @@ describe("StaffRoomsPage", () => {
     render(<StaffRoomsPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /10:30–12:00 booked/ }));
-    expect(screen.getByText("Pitching")).toBeInTheDocument();
-    expect(screen.getByText(/staff@fpt.edu.vn/)).toBeInTheDocument();
+    const details = screen.getByRole("dialog");
+    expect(within(details).getByText("Pitching")).toBeInTheDocument();
+    expect(within(details).getByText(/staff@fpt.edu.vn/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Release booking" }));
     fireEvent.click(screen.getByRole("button", { name: "Release booking" }));
 
@@ -143,8 +154,33 @@ describe("StaffRoomsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
     expect(screen.queryByRole("button", { name: /08:45–10:15/ })).not.toBeInTheDocument();
-    expect(screen.getAllByText("No slots").length).toBe(6);
+    expect(screen.getByText("No slots this week.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "This week" })).toBeInTheDocument();
     expect(nextMonday).not.toBe(weekStart);
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: vi.fn(() => ({ addEventListener: vi.fn(), matches: true, removeEventListener: vi.fn() })),
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, "matchMedia");
+    });
+
+    it("shows one day at a time, starting on Monday's slots for this week", () => {
+      render(<StaffRoomsPage />);
+
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      const days = screen.getByRole("group", { name: "Day" });
+      expect(within(days).getAllByRole("button")).toHaveLength(6);
+      fireEvent.click(within(days).getByRole("button", { name: /Mon/ }));
+      expect(screen.getByRole("button", { name: /08:45–10:15 available/ })).toHaveTextContent("+ Book");
+      fireEvent.click(within(days).getByRole("button", { name: /Tue/ }));
+      expect(screen.getByText("No slots on this day.")).toBeInTheDocument();
+    });
   });
 });
