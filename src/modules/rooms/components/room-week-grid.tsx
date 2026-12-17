@@ -106,7 +106,7 @@ function SlotCell({ availableHint, day, enabled, onClick, showTime, slot, tall }
         !booked &&
           (pastLook
             ? cn("border-border text-muted", PAST_PATTERN)
-            : "border-dashed border-emerald-300 bg-surface text-emerald-800 hover:border-solid hover:border-emerald-500 hover:bg-emerald-50"),
+            : "border-emerald-300 bg-emerald-50 text-emerald-800 shadow-[inset_3px_0_0_#10b981] hover:border-emerald-500 hover:bg-emerald-100"),
         !enabled && "cursor-not-allowed",
       )}
       disabled={!enabled}
@@ -121,16 +121,17 @@ function SlotCell({ availableHint, day, enabled, onClick, showTime, slot, tall }
           {slot.note && <span className="truncate text-[11px] opacity-80">{slot.note}</span>}
         </>
       ) : pastLook ? (
-        <span className={showTime ? "text-xs text-muted" : "sr-only"}>Past</span>
+        <span className="text-xs text-muted">Past</span>
       ) : (
-        <span
-          className={cn(
-            "text-xs font-semibold text-emerald-700",
-            !showTime && "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
-          )}
-        >
-          + {availableHint}
-        </span>
+        <>
+          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-emerald-500" />
+            Available
+          </span>
+          <span className="text-[11px] font-medium text-emerald-600 group-hover:underline">
+            + {availableHint}
+          </span>
+        </>
       )}
     </button>
   );
@@ -139,7 +140,7 @@ function SlotCell({ availableHint, day, enabled, onClick, showTime, slot, tall }
 function Summary({ slots }: { slots: RoomSlotDto[] }) {
   const counts = weekCounts(slots);
   const tiles = [
-    { label: "Available", swatch: "border border-dashed border-emerald-400 bg-surface", tone: "text-emerald-700", value: counts.available },
+    { label: "Available", swatch: "border border-emerald-400 bg-emerald-100", tone: "text-emerald-700", value: counts.available },
     { label: "Booked", swatch: "border border-[#f3a383] bg-[#fdebe3]", tone: "text-brand-primary", value: counts.booked },
     { label: "Past", swatch: cn("border border-border", PAST_PATTERN), tone: "text-muted", value: counts.past },
   ];

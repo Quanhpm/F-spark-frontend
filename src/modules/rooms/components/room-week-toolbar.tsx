@@ -78,12 +78,14 @@ export function RoomWeekToolbar({
         <Button aria-label="Previous week" onClick={() => onWeekChange(addDays(weekStart, -7))} size="sm" variant="secondary">
           <ChevronLeft size={16} />
         </Button>
-        <span className="min-w-[150px] text-center text-sm font-semibold text-foreground">{weekLabel(weekStart)}</span>
+        <span className="min-w-[132px] whitespace-nowrap text-center text-sm font-semibold text-foreground sm:min-w-[150px]">
+          {weekLabel(weekStart)}
+        </span>
         <Button aria-label="Next week" onClick={() => onWeekChange(addDays(weekStart, 7))} size="sm" variant="secondary">
           <ChevronRight size={16} />
         </Button>
         {weekStart !== currentWeekStart && (
-          <Button onClick={() => onWeekChange(currentWeekStart)} size="sm" variant="ghost">
+          <Button className="shrink-0 whitespace-nowrap" onClick={() => onWeekChange(currentWeekStart)} size="sm" variant="ghost">
             This week
           </Button>
         )}
