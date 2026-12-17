@@ -1,0 +1,63 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+import { Button, Select } from "@/shared/components";
+
+import type { RoomDto } from "../types";
+import { addDays, weekLabel } from "../utils/week";
+
+type RoomWeekToolbarProps = {
+  actions?: ReactNode;
+  currentWeekStart: string;
+  onRoomChange: (roomId: number) => void;
+  onWeekChange: (weekStart: string) => void;
+  roomId: number | null;
+  rooms: RoomDto[];
+  weekStart: string;
+};
+
+export function RoomWeekToolbar({
+  actions,
+  currentWeekStart,
+  onRoomChange,
+  onWeekChange,
+  roomId,
+  rooms,
+  weekStart,
+}: RoomWeekToolbarProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Select
+        aria-label="Room"
+        className="min-w-[180px]"
+        onChange={(event) => onRoomChange(Number(event.target.value))}
+        value={roomId === null ? "" : String(roomId)}
+      >
+        {rooms.map((room) => (
+          <option key={room.id} value={String(room.id)}>
+            Room {room.roomNumber}
+            {room.active ? "" : " (off)"}
+          </option>
+        ))}
+      </Select>
+      <div className="flex items-center gap-1.5">
+        <Button aria-label="Previous week" onClick={() => onWeekChange(addDays(weekStart, -7))} size="sm" variant="secondary">
+          <ChevronLeft size={16} />
+        </Button>
+        <span className="min-w-[150px] text-center text-sm font-semibold text-foreground">{weekLabel(weekStart)}</span>
+        <Button aria-label="Next week" onClick={() => onWeekChange(addDays(weekStart, 7))} size="sm" variant="secondary">
+          <ChevronRight size={16} />
+        </Button>
+        {weekStart !== currentWeekStart && (
+          <Button onClick={() => onWeekChange(currentWeekStart)} size="sm" variant="ghost">
+            This week
+          </Button>
+        )}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
+    </div>
+  );
+}

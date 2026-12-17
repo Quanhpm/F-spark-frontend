@@ -87,6 +87,7 @@ describe("AdminUsersPage export", () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("option", { name: "Admin" })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: "Staff" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Export CSV" })).toBeDisabled();
     expect(within(dialog).getByRole("option", { name: "All statuses" })).toBeInTheDocument();
 

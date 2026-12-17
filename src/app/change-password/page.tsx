@@ -10,10 +10,11 @@ import { useAuthHydrated, useAuthStore, useLogout } from "@/modules/auth";
 import { useChangeMyPassword } from "@/modules/users/hooks/use-profile";
 import { getPasswordChangeErrorMessage } from "@/modules/users/utils/password-change-error";
 
-function workspacePath(role: "ADMIN" | "STUDENT" | "MENTOR" | "INSTRUCTOR") {
+function workspacePath(role: "ADMIN" | "STUDENT" | "MENTOR" | "INSTRUCTOR" | "STAFF") {
   if (role === "ADMIN") return "/admin/users";
   if (role === "MENTOR") return "/mentor/groups";
   if (role === "INSTRUCTOR") return "/instructor/milestones";
+  if (role === "STAFF") return "/staff/rooms";
   return "/student/dashboard";
 }
 

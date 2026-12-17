@@ -237,4 +237,11 @@ export const queryKeys = {
     averageGrade: (groupId: number) =>
       [...queryKeys.milestones.all, "average-grade", groupId] as const,
   },
+  rooms: {
+    all: ["rooms"] as const,
+    list: (scope: string) => [...queryKeys.rooms.all, "list", scope] as const,
+    week: (scope: string, roomId: number, weekStart: string) =>
+      [...queryKeys.rooms.all, "week", scope, roomId, weekStart] as const,
+    template: () => [...queryKeys.rooms.all, "template"] as const,
+  },
 } as const;

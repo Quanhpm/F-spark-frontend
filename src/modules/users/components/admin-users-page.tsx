@@ -611,6 +611,7 @@ function UserFormModal({
                 <option value="STUDENT">Student</option>
                 <option value="MENTOR">Mentor</option>
                 <option value="INSTRUCTOR">Instructor</option>
+                <option value="STAFF">Staff</option>
                 <option value="ADMIN">Admin</option>
               </Select>
 
@@ -1119,6 +1120,7 @@ function ExportUsersModal({ onClose, onSubmit }: ExportUsersModalProps) {
           <option value="STUDENT">Student</option>
           <option value="MENTOR">Mentor</option>
           <option value="INSTRUCTOR">Instructor</option>
+          <option value="STAFF">Staff</option>
         </Select>
         <Select
           label="Status"
@@ -1262,6 +1264,7 @@ export function AdminUsersPage() {
               <option value="STUDENT">Student</option>
               <option value="MENTOR">Mentor</option>
               <option value="INSTRUCTOR">Instructor</option>
+              <option value="STAFF">Staff</option>
             </Select>
             <Select
               label="Status"

@@ -1,4 +1,4 @@
-export type UserRole = "ADMIN" | "STUDENT" | "MENTOR" | "INSTRUCTOR";
+export type UserRole = "ADMIN" | "STUDENT" | "MENTOR" | "INSTRUCTOR" | "STAFF";
 
 export type UserStatus = "ACTIVE" | "INACTIVE" | "LOCKED";
 

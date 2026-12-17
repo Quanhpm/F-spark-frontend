@@ -420,7 +420,7 @@ export function PersonalProfilePage() {
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile || profile.role === "ADMIN" || profileBusyRef.current) return;
+    if (!profile || profile.role === "ADMIN" || profile.role === "STAFF" || profileBusyRef.current) return;
 
     setProfileError("");
     setProfileSuccess("");
@@ -551,9 +551,9 @@ export function PersonalProfilePage() {
           title="Personal information"
         />
         <CardContent>
-          {profile.role === "ADMIN" ? (
+          {profile.role === "ADMIN" || profile.role === "STAFF" ? (
             <p className="m-0 rounded-xl border border-border bg-background px-4 py-3 text-sm leading-relaxed text-muted">
-              Admin accounts do not have role-specific profile fields to edit.
+              Admin and staff accounts do not have role-specific profile fields to edit.
             </p>
           ) : (
             <form className="grid gap-5" onSubmit={handleProfileSubmit}>

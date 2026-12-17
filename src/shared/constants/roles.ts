@@ -3,6 +3,7 @@ export const USER_ROLES = [
   "STUDENT",
   "MENTOR",
   "INSTRUCTOR",
+  "STAFF",
 ] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];

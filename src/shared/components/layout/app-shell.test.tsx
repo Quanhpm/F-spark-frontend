@@ -117,7 +117,7 @@ describe("AppShell route guard", () => {
     expect(
       screen.getByRole("link", { name: "Open profile for admin@fspark.com" }),
     ).toHaveAttribute("href", "/admin/profile");
-    expect(screen.getByText("Version 23")).toBeInTheDocument();
+    expect(screen.getByText("Version 24")).toBeInTheDocument();
   });
 
   it("keeps only one admin navigation group open", () => {
@@ -218,7 +218,7 @@ describe("AppShell route guard", () => {
     render(<AppShell role="STUDENT">Student content</AppShell>);
 
     expect(screen.getByText("Student content")).toBeInTheDocument();
-    expect(screen.queryByText("Version 23")).not.toBeInTheDocument();
+    expect(screen.queryByText("Version 24")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
       "href",
       "/student/notifications",
@@ -243,6 +243,22 @@ describe("AppShell route guard", () => {
     const labels = within(nav).getAllByRole("link").map((link) => link.textContent);
     expect(labels.indexOf("Course overview")).toBe(labels.indexOf("Grading") + 1);
     expect(within(nav).getByRole("link", { name: "Course overview" })).toHaveAttribute("href", "/instructor/course-overview");
+  });
+
+  it("gives staff only room bookings and their profile", () => {
+    authState.hydrated = true;
+    authState.session = {
+      expiresAt: Date.now() + 60_000,
+      user: { email: "staff@fpt.edu.vn", mustChangePassword: false, role: "STAFF" },
+    };
+    navigationState.pathname = "/staff/rooms";
+
+    render(<AppShell role="STAFF">Staff content</AppShell>);
+    const nav = screen.getByRole("navigation", { name: "Workspace navigation" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Room bookings", "Profile"]);
+    expect(links[0]).toHaveAttribute("href", "/staff/rooms");
+    expect(screen.getByText("Staff content")).toBeInTheDocument();
   });
 
   it("blocks a valid session from a different role", () => {
