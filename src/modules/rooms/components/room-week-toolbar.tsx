@@ -36,6 +36,7 @@ export function RoomWeekToolbar({
   rooms,
   weekStart,
 }: RoomWeekToolbarProps) {
+  const fullLabel = weekLabel(weekStart);
   return (
     <div className="flex flex-wrap items-center gap-3">
       {rooms.length <= MAX_ROOM_BUTTONS ? (
@@ -74,12 +75,14 @@ export function RoomWeekToolbar({
           ))}
         </Select>
       )}
-      <div className="flex items-center gap-1.5 sm:ml-auto">
+      <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
         <Button aria-label="Previous week" onClick={() => onWeekChange(addDays(weekStart, -7))} size="sm" variant="secondary">
           <ChevronLeft size={16} />
         </Button>
-        <span className="min-w-[132px] whitespace-nowrap text-center text-sm font-semibold text-foreground sm:min-w-[150px]">
-          {weekLabel(weekStart)}
+        <span className="whitespace-nowrap text-center text-sm font-semibold text-foreground sm:min-w-[150px]">
+          {fullLabel.slice(0, -5)}
+          {/* The year only on wider screens, so the week controls fit one line on a phone. */}
+          <span className="hidden sm:inline">{fullLabel.slice(-5)}</span>
         </span>
         <Button aria-label="Next week" onClick={() => onWeekChange(addDays(weekStart, 7))} size="sm" variant="secondary">
           <ChevronRight size={16} />
