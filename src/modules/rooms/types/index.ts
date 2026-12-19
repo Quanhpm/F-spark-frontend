@@ -43,7 +43,7 @@ export type RoomWeekDto = {
 };
 
 export type BookRoomSlotRequest = {
-  bookedFor?: string;
+  bookedFor: string;
   note?: string;
 };
 

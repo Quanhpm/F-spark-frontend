@@ -5,13 +5,9 @@ import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button, Select } from "@/shared/components";
-import { cn } from "@/shared/lib";
 
 import type { RoomDto } from "../types";
 import { addDays, weekLabel } from "../utils/week";
-
-/** Up to this many rooms are shown as buttons; more go in a drop-down. */
-const MAX_ROOM_BUTTONS = 6;
 
 type RoomWeekToolbarProps = {
   actions?: ReactNode;
@@ -39,42 +35,19 @@ export function RoomWeekToolbar({
   const fullLabel = weekLabel(weekStart);
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {rooms.length <= MAX_ROOM_BUTTONS ? (
-        <div aria-label="Room" className="flex flex-wrap gap-1.5" role="group">
-          {rooms.map((room) => {
-            const selected = room.id === roomId;
-            return (
-              <button
-                aria-pressed={selected}
-                className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-                  selected
-                    ? "border-foreground bg-foreground text-surface"
-                    : "border-border bg-surface text-foreground hover:border-foreground/40",
-                )}
-                key={room.id}
-                onClick={() => onRoomChange(room.id)}
-                type="button"
-              >
-                {roomName(room)}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <Select
-          aria-label="Room"
-          className="min-w-[180px]"
-          onChange={(event) => onRoomChange(Number(event.target.value))}
-          value={roomId === null ? "" : String(roomId)}
-        >
-          {rooms.map((room) => (
-            <option key={room.id} value={String(room.id)}>
-              {roomName(room)}
-            </option>
-          ))}
-        </Select>
-      )}
+      <Select
+        aria-label="Room"
+        fieldClassName="w-full sm:w-[220px]"
+        onChange={(event) => onRoomChange(Number(event.target.value))}
+        shellClassName="h-10"
+        value={roomId === null ? "" : String(roomId)}
+      >
+        {rooms.map((room) => (
+          <option key={room.id} value={String(room.id)}>
+            {roomName(room)}
+          </option>
+        ))}
+      </Select>
       <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
         <Button aria-label="Previous week" onClick={() => onWeekChange(addDays(weekStart, -7))} size="sm" variant="secondary">
           <ChevronLeft size={16} />

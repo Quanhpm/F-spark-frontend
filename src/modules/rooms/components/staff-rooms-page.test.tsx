@@ -115,7 +115,7 @@ describe("StaffRoomsPage", () => {
   it("shows available and booked slots; past available slots cannot be picked", () => {
     render(<StaffRoomsPage />);
 
-    expect(screen.getByRole("button", { name: "Room 201", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Room" })).toHaveDisplayValue("Room 201");
     expect(screen.getByRole("table", { name: "Week timetable" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /07:00–08:30 available/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /08:45–10:15 available/ })).toBeEnabled();
@@ -135,7 +135,7 @@ describe("StaffRoomsPage", () => {
     render(<StaffRoomsPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /08:45–10:15 available/ }));
-    fireEvent.change(screen.getByLabelText("Booked for (optional)"), { target: { value: " Group 3 " } });
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: " Group 3 " } });
     fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Demo" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
 
@@ -143,11 +143,26 @@ describe("StaffRoomsPage", () => {
     expect(mocks.toastSuccess).toHaveBeenCalled();
   });
 
+  it("asks who the room is booked for before booking", () => {
+    render(<StaffRoomsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: /08:45–10:15 available/ }));
+    expect(screen.getByLabelText(/Booked for/)).toBeRequired();
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    expect(screen.getByText("Enter who the room is booked for.")).toBeInTheDocument();
+    expect(mocks.booked).toEqual([]);
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: "Group 3" } });
+    expect(screen.queryByText("Enter who the room is booked for.")).not.toBeInTheDocument();
+  });
+
   it("says so when someone else booked the slot first", async () => {
     mocks.bookError = new ApiError("This slot has just been booked by someone else", 409);
     render(<StaffRoomsPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /08:45–10:15 available/ }));
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: "Group 3" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
 
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("This slot has just been booked by someone else."));
@@ -185,7 +200,7 @@ describe("StaffRoomsPage", () => {
     expect(within(dialog).getByText("Book whole day")).toBeInTheDocument();
     expect(within(within(dialog).getByRole("list", { name: "Slots to book" })).getAllByRole("listitem").map((item) => item.textContent))
       .toEqual(["07:00–12:00", "13:00–17:00"]);
-    fireEvent.change(screen.getByLabelText("Booked for (optional)"), { target: { value: " Workshop " } });
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: " Workshop " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Book 2 slots" }));
 
     await waitFor(() => expect(mocks.bookedDays).toEqual([{ bookedFor: "Workshop", date: sunday, roomId: 7 }]));
@@ -207,6 +222,7 @@ describe("StaffRoomsPage", () => {
     render(<StaffRoomsPage />);
 
     fireEvent.click(screen.getByRole("button", { name: `Book all free slots on ${dayLabel(sunday)}` }));
+    fireEvent.change(screen.getByLabelText(/Booked for/), { target: { value: "Workshop" } });
     fireEvent.click(screen.getByRole("button", { name: "Book 2 slots" }));
 
     await waitFor(() =>

@@ -59,6 +59,7 @@ export function StaffRoomsPage() {
   const [viewingSlot, setViewingSlot] = useState<RoomSlotDto | null>(null);
   const [releasing, setReleasing] = useState(false);
   const [bookedFor, setBookedFor] = useState("");
+  const [bookedForMissing, setBookedForMissing] = useState(false);
   const [note, setNote] = useState("");
 
   const roomsQuery = useRooms("staff");
@@ -75,6 +76,7 @@ export function StaffRoomsPage() {
 
   function startBooking(target: BookingTarget) {
     setBookedFor("");
+    setBookedForMissing(false);
     setNote("");
     setBooking(target);
   }
@@ -89,7 +91,11 @@ export function StaffRoomsPage() {
 
   async function confirmBooking() {
     if (!booking) return;
-    const details = { bookedFor: bookedFor.trim() || undefined, note: note.trim() || undefined };
+    if (!bookedFor.trim()) {
+      setBookedForMissing(true);
+      return;
+    }
+    const details = { bookedFor: bookedFor.trim(), note: note.trim() || undefined };
     try {
       if (booking.kind === "slot") {
         await bookMutation.mutateAsync({ payload: details, slotId: booking.slot.id });
@@ -227,9 +233,14 @@ export function StaffRoomsPage() {
             )}
             <TextInput
               id="room-booked-for"
-              label="Booked for (optional)"
+              error={bookedForMissing ? "Enter who the room is booked for." : undefined}
+              label="Booked for"
               maxLength={255}
-              onChange={(event) => setBookedFor(event.target.value)}
+              onChange={(event) => {
+                setBookedFor(event.target.value);
+                if (event.target.value.trim()) setBookedForMissing(false);
+              }}
+              required
               placeholder="e.g. Group 12 EXE101, Mr. Nam"
               value={bookedFor}
             />
