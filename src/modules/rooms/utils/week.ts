@@ -1,4 +1,4 @@
-const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 function pad(value: number) {
   return String(value).padStart(2, "0");
@@ -27,7 +27,7 @@ export function addDays(iso: string, days: number) {
   return toIsoDate(date);
 }
 
-/** The six days of the week, Monday to Saturday. */
+/** The seven days of the week, Monday to Sunday. */
 export function weekDays(weekStart: string) {
   return DAY_LABELS.map((label, index) => {
     const iso = addDays(weekStart, index);
@@ -38,7 +38,7 @@ export function weekDays(weekStart: string) {
 
 export function weekLabel(weekStart: string) {
   const start = parseIsoDate(weekStart);
-  const end = parseIsoDate(addDays(weekStart, 5));
+  const end = parseIsoDate(addDays(weekStart, 6));
   return `${pad(start.getDate())}/${pad(start.getMonth() + 1)} – ${pad(end.getDate())}/${pad(end.getMonth() + 1)}/${end.getFullYear()}`;
 }
 

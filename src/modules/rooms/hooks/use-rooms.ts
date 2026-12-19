@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/lib";
 
 import {
+  bookRoomDay,
   bookRoomSlot,
   createRoom,
   createRoomSlot,
@@ -17,7 +18,7 @@ import {
   updateRoomSlot,
   type RoomScope,
 } from "../api";
-import type { BookRoomSlotRequest, CreateRoomSlotRequest, RoomTimeRange, SaveRoomRequest } from "../types";
+import type { BookRoomDayRequest, BookRoomSlotRequest, CreateRoomSlotRequest, RoomTimeRange, SaveRoomRequest } from "../types";
 
 export function useRooms(scope: RoomScope) {
   return useQuery({
@@ -47,6 +48,14 @@ export function useBookRoomSlot() {
   const invalidate = useInvalidateRooms();
   return useMutation({
     mutationFn: ({ slotId, payload }: { slotId: number; payload: BookRoomSlotRequest }) => bookRoomSlot(slotId, payload),
+    onSettled: invalidate,
+  });
+}
+
+export function useBookRoomDay() {
+  const invalidate = useInvalidateRooms();
+  return useMutation({
+    mutationFn: (payload: BookRoomDayRequest) => bookRoomDay(payload),
     onSettled: invalidate,
   });
 }

@@ -159,7 +159,7 @@ function Summary({ slots }: { slots: RoomSlotDto[] }) {
   );
 }
 
-/** Monday to Saturday as a timetable: a row per time, a column per day. Booked slots stand out. */
+/** Monday to Sunday as a timetable: a row per time, a column per day. Booked slots stand out. */
 export function RoomWeekGrid({
   availableHint = "Book",
   dayAction,
@@ -213,11 +213,11 @@ type LayoutProps = {
 
 function Timetable({ availableHint, dayAction, days, enabledOf, onSlotClick, slots, todayIso }: LayoutProps) {
   const rows = timetableRows(slots);
-  const columns = "grid-cols-[64px_repeat(6,minmax(0,1fr))]";
+  const columns = "grid-cols-[64px_repeat(7,minmax(0,1fr))]";
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-[680px] gap-1.5" role="table" aria-label="Week timetable">
+      <div className="grid min-w-[760px] gap-1.5" role="table" aria-label="Week timetable">
         <div className={cn("grid gap-1.5", columns)} role="row">
           <span role="columnheader" />
           {days.map((day) => {
@@ -227,7 +227,7 @@ function Timetable({ availableHint, dayAction, days, enabledOf, onSlotClick, slo
               <div
                 aria-label={`${day.label} ${day.short}`}
                 className={cn(
-                  "flex min-w-0 items-start justify-between gap-1 border-b-2 px-1 pb-1.5",
+                  "flex min-w-0 flex-col items-start gap-1 border-b-2 px-1 pb-1.5",
                   isToday ? "border-brand-primary" : "border-transparent",
                 )}
                 key={day.iso}
@@ -290,7 +290,7 @@ function DayList({ availableHint, dayAction, days, enabledOf, onSlotClick, slots
 
   return (
     <div className="grid gap-3">
-      <div aria-label="Day" className="grid grid-cols-6 gap-1" role="group">
+      <div aria-label="Day" className="grid grid-cols-7 gap-1" role="group">
         {days.map((day) => {
           const selected = day.iso === selectedIso;
           const free = slots.filter((slot) => slot.slotDate === day.iso && slot.status === "AVAILABLE" && !slot.past).length;

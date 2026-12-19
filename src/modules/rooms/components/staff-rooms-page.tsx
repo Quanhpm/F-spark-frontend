@@ -17,7 +17,7 @@ import {
 } from "@/shared/components";
 import { ApiError } from "@/shared/lib";
 
-import { useBookRoomSlot, useReleaseRoomSlot, useRooms, useRoomWeek } from "../hooks";
+import { useBookRoomDay, useBookRoomSlot, useReleaseRoomSlot, useRooms, useRoomWeek } from "../hooks";
 import type { RoomSlotDto } from "../types";
 import { formatDateTime, mondayOf, shortTime, toIsoDate } from "../utils/week";
 import { RoomWeekGrid } from "./room-week-grid";
@@ -27,9 +27,27 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-export function slotTitle(slot: RoomSlotDto) {
-  return `Room ${slot.roomNumber} · ${slot.slotDate.split("-").reverse().join("/")} · ${shortTime(slot.startTime)}–${shortTime(slot.endTime)}`;
+function dateLabel(iso: string) {
+  return iso.split("-").reverse().join("/");
 }
+
+function timeRange(slot: RoomSlotDto) {
+  return `${shortTime(slot.startTime)}–${shortTime(slot.endTime)}`;
+}
+
+export function slotTitle(slot: RoomSlotDto) {
+  return `Room ${slot.roomNumber} · ${dateLabel(slot.slotDate)} · ${timeRange(slot)}`;
+}
+
+/** The slots of a day that can still be booked, earliest first. */
+function freeSlotsOf(slots: RoomSlotDto[], dayIso: string) {
+  return slots
+    .filter((slot) => slot.slotDate === dayIso && slot.status === "AVAILABLE" && !slot.past)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** One slot, or every free slot of one day. */
+type BookingTarget = { kind: "slot"; slot: RoomSlotDto } | { dayIso: string; kind: "day"; slots: RoomSlotDto[] };
 
 /** Staff see which slots are available or booked, confirm a booking, or release one. */
 export function StaffRoomsPage() {
@@ -37,7 +55,7 @@ export function StaffRoomsPage() {
   const currentWeekStart = mondayOf(today);
   const [weekStart, setWeekStart] = useState(currentWeekStart);
   const [pickedRoomId, setRoomId] = useState<number | null>(null);
-  const [bookingSlot, setBookingSlot] = useState<RoomSlotDto | null>(null);
+  const [booking, setBooking] = useState<BookingTarget | null>(null);
   const [viewingSlot, setViewingSlot] = useState<RoomSlotDto | null>(null);
   const [releasing, setReleasing] = useState(false);
   const [bookedFor, setBookedFor] = useState("");
@@ -48,36 +66,70 @@ export function StaffRoomsPage() {
   // The picked room, or the first one until staff pick another.
   const roomId = rooms.some((room) => room.id === pickedRoomId) ? pickedRoomId : (rooms[0]?.id ?? null);
   const weekQuery = useRoomWeek("staff", roomId, weekStart);
+  const slots = weekQuery.data?.data.slots ?? [];
   const bookMutation = useBookRoomSlot();
+  const bookDayMutation = useBookRoomDay();
   const releaseMutation = useReleaseRoomSlot();
+  const bookingPending = bookMutation.isPending || bookDayMutation.isPending;
+  const roomNumber = rooms.find((room) => room.id === roomId)?.roomNumber ?? "";
+
+  function startBooking(target: BookingTarget) {
+    setBookedFor("");
+    setNote("");
+    setBooking(target);
+  }
 
   function openSlot(slot: RoomSlotDto) {
     if (slot.status === "BOOKED") {
       setViewingSlot(slot);
       return;
     }
-    setBookedFor("");
-    setNote("");
-    setBookingSlot(slot);
+    startBooking({ kind: "slot", slot });
   }
 
   async function confirmBooking() {
-    if (!bookingSlot) return;
+    if (!booking) return;
+    const details = { bookedFor: bookedFor.trim() || undefined, note: note.trim() || undefined };
     try {
-      await bookMutation.mutateAsync({
-        payload: { bookedFor: bookedFor.trim() || undefined, note: note.trim() || undefined },
-        slotId: bookingSlot.id,
-      });
-      toast.success(`${slotTitle(bookingSlot)} is booked.`);
-      setBookingSlot(null);
+      if (booking.kind === "slot") {
+        await bookMutation.mutateAsync({ payload: details, slotId: booking.slot.id });
+        toast.success(`${slotTitle(booking.slot)} is booked.`);
+      } else if (roomId !== null) {
+        const result = await bookDayMutation.mutateAsync({ ...details, date: booking.dayIso, roomId });
+        const count = result.data.length;
+        toast.success(`Room ${roomNumber} · ${dateLabel(booking.dayIso)}: ${count} ${count === 1 ? "slot" : "slots"} booked.`);
+      }
+      setBooking(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        toast.error("This slot has just been booked by someone else.");
-        setBookingSlot(null);
+        toast.error(
+          booking.kind === "slot"
+            ? "This slot has just been booked by someone else."
+            : "No free slots are left on this day. The timetable has been refreshed.",
+        );
+        setBooking(null);
         return;
       }
-      toast.error(errorMessage(error, "Unable to book this slot."));
+      toast.error(errorMessage(error, booking.kind === "slot" ? "Unable to book this slot." : "Unable to book this day."));
     }
+  }
+
+  function bookDayButton(dayIso: string) {
+    const free = freeSlotsOf(slots, dayIso);
+    if (free.length === 0) return null;
+    return (
+      <button
+        aria-label={`Book all free slots on ${dateLabel(dayIso)}`}
+        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-emerald-700 transition-colors hover:border-emerald-500 hover:bg-emerald-100"
+        onClick={() => startBooking({ dayIso, kind: "day", slots: free })}
+        title="Book every free slot of this day"
+        type="button"
+      >
+        <CalendarCheck aria-hidden size={12} />
+        {/* Buttons inherit the page font (globals.css), so the size goes on the text. */}
+        <span className="text-[11px] font-semibold">Book day</span>
+      </button>
+    );
   }
 
   async function confirmRelease() {
@@ -118,9 +170,10 @@ export function StaffRoomsPage() {
                 <EmptyState description={errorMessage(weekQuery.error, "Unable to load the slots.")} title="Unable to load" />
               ) : (
                 <RoomWeekGrid
+                  dayAction={bookDayButton}
                   isSlotEnabled={(slot) => slot.status === "BOOKED" || !slot.past}
                   onSlotClick={openSlot}
-                  slots={weekQuery.data?.data.slots ?? []}
+                  slots={slots}
                   todayIso={toIsoDate(today)}
                   weekStart={weekStart}
                 />
@@ -130,25 +183,48 @@ export function StaffRoomsPage() {
         </CardContent>
       </Card>
 
-      {bookingSlot && (
+      {booking && (
         <ResponsiveDialog
           className="min-[761px]:max-w-[480px]"
-          description={slotTitle(bookingSlot)}
+          description={
+            booking.kind === "slot"
+              ? slotTitle(booking.slot)
+              : `Room ${roomNumber} · ${dateLabel(booking.dayIso)} · every free slot of the day`
+          }
           footer={
             <>
-              <Button disabled={bookMutation.isPending} onClick={() => setBookingSlot(null)} variant="secondary">
+              <Button disabled={bookingPending} onClick={() => setBooking(null)} variant="secondary">
                 Cancel
               </Button>
-              <Button disabled={bookMutation.isPending} onClick={() => void confirmBooking()}>
+              <Button disabled={bookingPending} onClick={() => void confirmBooking()}>
                 <CalendarCheck size={16} />
-                {bookMutation.isPending ? "Booking..." : "Confirm booking"}
+                {bookingPending
+                  ? "Booking..."
+                  : booking.kind === "slot"
+                    ? "Confirm booking"
+                    : `Book ${booking.slots.length} ${booking.slots.length === 1 ? "slot" : "slots"}`}
               </Button>
             </>
           }
-          onClose={() => setBookingSlot(null)}
-          title="Confirm booking"
+          onClose={() => setBooking(null)}
+          title={booking.kind === "slot" ? "Confirm booking" : "Book whole day"}
         >
           <div className="grid gap-4">
+            {booking.kind === "day" && (
+              <div className="grid gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
+                <span>
+                  {booking.slots.length} free {booking.slots.length === 1 ? "slot" : "slots"} will be booked. Slots
+                  already booked stay as they are.
+                </span>
+                <ul aria-label="Slots to book" className="flex flex-wrap gap-1.5">
+                  {booking.slots.map((slot) => (
+                    <li className="rounded-md bg-surface px-2 py-0.5 text-xs font-semibold text-emerald-700" key={slot.id}>
+                      {timeRange(slot)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <TextInput
               id="room-booked-for"
               label="Booked for (optional)"

@@ -9,6 +9,8 @@ import { StaffRoomsPage } from "./staff-rooms-page";
 
 const mocks = vi.hoisted(() => ({
   booked: [] as Array<{ slotId: number; payload: { bookedFor?: string; note?: string } }>,
+  bookedDays: [] as Array<{ bookedFor?: string; date: string; note?: string; roomId: number }>,
+  bookDayError: null as unknown,
   bookError: null as unknown,
   released: [] as number[],
   toastError: vi.fn(),
@@ -18,11 +20,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }));
 
 const weekStart = mondayOf(new Date());
-const nextMonday = (() => {
+function plusDays(days: number) {
   const [y, m, d] = weekStart.split("-").map(Number);
-  const date = new Date(y, m - 1, d + 7);
+  const date = new Date(y, m - 1, d + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-})();
+}
+const nextMonday = plusDays(7);
+const sunday = plusDays(6);
+const dayLabel = (iso: string) => iso.split("-").reverse().join("/");
 
 function slot(overrides: Partial<RoomSlotDto>): RoomSlotDto {
   return {
@@ -55,9 +60,20 @@ const slots: RoomSlotDto[] = [
     startTime: "10:30:00",
     status: "BOOKED",
   }),
+  slot({ endTime: "12:00:00", id: 4, slotDate: sunday, startTime: "07:00:00" }),
+  slot({ endTime: "17:00:00", id: 5, slotDate: sunday, startTime: "13:00:00" }),
 ];
 
 vi.mock("../hooks", () => ({
+  useBookRoomDay: () => ({
+    isPending: false,
+    mutateAsync: (payload: { bookedFor?: string; date: string; note?: string; roomId: number }) => {
+      if (mocks.bookDayError) return Promise.reject(mocks.bookDayError);
+      mocks.bookedDays.push(payload);
+      const booked = slots.filter((item) => item.slotDate === payload.date && item.status === "AVAILABLE" && !item.past);
+      return Promise.resolve({ data: booked });
+    },
+  }),
   useBookRoomSlot: () => ({
     isPending: false,
     mutateAsync: (variables: { slotId: number; payload: { bookedFor?: string; note?: string } }) => {
@@ -88,8 +104,10 @@ vi.mock("../hooks", () => ({
 describe("StaffRoomsPage", () => {
   beforeEach(() => {
     mocks.booked = [];
+    mocks.bookedDays = [];
     mocks.released = [];
     mocks.bookError = null;
+    mocks.bookDayError = null;
     mocks.toastError.mockReset();
     mocks.toastSuccess.mockReset();
   });
@@ -108,8 +126,8 @@ describe("StaffRoomsPage", () => {
     render(<StaffRoomsPage />);
 
     const summary = screen.getByRole("group", { name: "Week summary" });
-    for (const label of ["Available", "Booked", "Past"]) {
-      expect(within(summary).getByText(label).nextElementSibling).toHaveTextContent("1");
+    for (const [label, count] of [["Available", "3"], ["Booked", "1"], ["Past", "1"]]) {
+      expect(within(summary).getByText(label).nextElementSibling).toHaveTextContent(count);
     }
   });
 
@@ -149,6 +167,53 @@ describe("StaffRoomsPage", () => {
     await waitFor(() => expect(mocks.released).toEqual([3]));
   });
 
+  it("shows the week from Monday to Sunday", () => {
+    render(<StaffRoomsPage />);
+
+    const headers = screen.getAllByRole("columnheader").map((header) => header.getAttribute("aria-label"));
+    expect(headers.filter(Boolean).map((label) => label?.split(" ")[0])).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    expect(screen.getByRole("button", { name: /Sun 13:00–17:00 available/ })).toBeEnabled();
+  });
+
+  it("books every free slot of a day at once", async () => {
+    render(<StaffRoomsPage />);
+
+    // Monday has one free slot left (one is past, one booked); days without free slots have no button.
+    expect(screen.queryByRole("button", { name: `Book all free slots on ${dayLabel(plusDays(1))}` })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Book all free slots on ${dayLabel(sunday)}` }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Book whole day")).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("list", { name: "Slots to book" })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual(["07:00–12:00", "13:00–17:00"]);
+    fireEvent.change(screen.getByLabelText("Booked for (optional)"), { target: { value: " Workshop " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Book 2 slots" }));
+
+    await waitFor(() => expect(mocks.bookedDays).toEqual([{ bookedFor: "Workshop", date: sunday, roomId: 7 }]));
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(`Room 201 · ${dayLabel(sunday)}: 2 slots booked.`);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("only offers the free slots of a partly booked day", () => {
+    render(<StaffRoomsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: `Book all free slots on ${dayLabel(weekStart)}` }));
+    expect(within(screen.getByRole("list", { name: "Slots to book" })).getAllByRole("listitem").map((item) => item.textContent))
+      .toEqual(["08:45–10:15"]);
+    expect(screen.getByRole("button", { name: "Book 1 slot" })).toBeInTheDocument();
+  });
+
+  it("says so when the day's slots were taken first", async () => {
+    mocks.bookDayError = new ApiError("No free slots left on this day", 409);
+    render(<StaffRoomsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: `Book all free slots on ${dayLabel(sunday)}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Book 2 slots" }));
+
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith("No free slots are left on this day. The timetable has been refreshed."),
+    );
+  });
+
   it("moves to the next week", () => {
     render(<StaffRoomsPage />);
 
@@ -176,11 +241,14 @@ describe("StaffRoomsPage", () => {
 
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
       const days = screen.getByRole("group", { name: "Day" });
-      expect(within(days).getAllByRole("button")).toHaveLength(6);
+      expect(within(days).getAllByRole("button")).toHaveLength(7);
       fireEvent.click(within(days).getByRole("button", { name: /Mon/ }));
       expect(screen.getByRole("button", { name: /08:45–10:15 available/ })).toHaveTextContent("+ Book");
       fireEvent.click(within(days).getByRole("button", { name: /Tue/ }));
       expect(screen.getByText("No slots on this day.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Book all free slots/ })).not.toBeInTheDocument();
+      fireEvent.click(within(days).getByRole("button", { name: /Sun/ }));
+      expect(screen.getByRole("button", { name: `Book all free slots on ${dayLabel(sunday)}` })).toBeInTheDocument();
     });
   });
 });

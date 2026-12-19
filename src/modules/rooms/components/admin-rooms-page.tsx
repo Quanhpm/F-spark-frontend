@@ -46,7 +46,7 @@ export function AdminRoomsPage() {
   return (
     <div className="grid gap-5">
       <PageHeader
-        description="Create rooms and set the daily time slots. Every active room gets its slots from Monday to Saturday for this week and the next; staff confirm the bookings."
+        description="Create rooms and set the daily time slots. Every active room gets its slots from Monday to Sunday for this week and the next; staff confirm the bookings."
         title="Rooms"
       />
       <div className="grid gap-5 xl:grid-cols-2">
@@ -204,7 +204,7 @@ function TemplateCard() {
   return (
     <Card>
       <CardHeader
-        description="The time slots of each day, Monday to Saturday. Changes apply to weeks built from now on; use “Rebuild week” below to apply them to a week that already exists."
+        description="The time slots of each day, Monday to Sunday. Changes apply to weeks built from now on; use “Rebuild week” below to apply them to a week that already exists."
         title="Daily time slots"
       />
       <CardContent className="grid gap-3">

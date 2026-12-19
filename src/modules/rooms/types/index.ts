@@ -47,6 +47,12 @@ export type BookRoomSlotRequest = {
   note?: string;
 };
 
+/** Books every free slot of one room on one day that has not ended. */
+export type BookRoomDayRequest = BookRoomSlotRequest & {
+  date: string;
+  roomId: number;
+};
+
 export type CreateRoomSlotRequest = RoomTimeRange & {
   roomId: number;
   slotDate: string;

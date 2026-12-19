@@ -2,6 +2,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from "@/shared/lib";
 import type { ApiResponse } from "@/shared/types";
 
 import type {
+  BookRoomDayRequest,
   BookRoomSlotRequest,
   CreateRoomSlotRequest,
   RoomDto,
@@ -27,6 +28,10 @@ export function getRoomWeek(scope: RoomScope, roomId: number, weekStart: string)
 
 export function bookRoomSlot(slotId: number, payload: BookRoomSlotRequest) {
   return apiPost<ApiResponse<RoomSlotDto>>(`/api/staff/room-slots/${slotId}/book`, payload);
+}
+
+export function bookRoomDay(payload: BookRoomDayRequest) {
+  return apiPost<ApiResponse<RoomSlotDto[]>>("/api/staff/room-slots/book-day", payload);
 }
 
 export function releaseRoomSlot(slotId: number) {
