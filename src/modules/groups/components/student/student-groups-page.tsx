@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 
@@ -21,7 +22,7 @@ import {
   EmptyState,
   LoadingState,
   PageHeader,
-  Select,
+  ResponsiveDialog,
   TextInput,
 } from "@/shared/components";
 import { ApiError, cn } from "@/shared/lib";
@@ -41,12 +42,14 @@ import {
 } from "../../hooks";
 import { resolveActiveGroup, useActiveGroupStore } from "../../stores";
 import type {
+  DiscoverCourseCode,
   GroupJoinRequestDto,
   GroupRecruitmentNeedDto,
   GroupSummaryDto,
   InvitationDto,
 } from "../../types";
 import { ActiveGroupWorkspace } from "./active-group-workspace";
+import { DiscoverFilterFields } from "./discover-filters";
 import { DiscoverGroupCard } from "./discover-group-card";
 import { DiscoverGroupDetail } from "./discover-group-detail";
 import { GroupDetailModal } from "./group-detail-modal";
@@ -96,13 +99,15 @@ export function StudentGroupsPage({
   const [neededRole, setNeededRole] = useState<
     "" | GroupRecruitmentNeedDto["role"]
   >("");
+  const [courseCode, setCourseCode] = useState<"" | DiscoverCourseCode>("");
+  const [showFullGroups, setShowFullGroups] = useState(false);
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
   const [isCompactDiscoverLayout, setIsCompactDiscoverLayout] =
     useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const discoverListRef = useRef<HTMLDivElement>(null);
-  const discoverDetailRef = useRef<HTMLDivElement>(null);
   const discoverSentinelRef = useRef<HTMLDivElement>(null);
   const storedActiveGroupId = useActiveGroupStore(
     (state) => state.activeGroupId,
@@ -116,6 +121,8 @@ export function StudentGroupsPage({
   const recruitmentRolesQuery = useRecruitmentRoles();
   const discoverGroupsQuery = useDiscoverGroups(
     {
+      availableOnly: showFullGroups ? undefined : true,
+      courseCode: courseCode || undefined,
       name: debouncedSearch || undefined,
       neededRole: neededRole || undefined,
       studentGpa: studentGpa ? Number(studentGpa) : undefined,
@@ -195,18 +202,6 @@ export function StudentGroupsPage({
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, []);
 
-  useEffect(() => {
-    if (
-      activeSection !== "discover" ||
-      selectedGroupId === null ||
-      isCompactDiscoverLayout
-    ) {
-      return;
-    }
-
-    discoverDetailRef.current?.scrollTo({ top: 0 });
-  }, [activeSection, isCompactDiscoverLayout, selectedGroupId]);
-
   const recruitingGroups = useMemo(() => {
     const groupsById = new Map<number, GroupSummaryDto>();
     discoverGroupsQuery.data?.pages.forEach((page) => {
@@ -214,13 +209,20 @@ export function StudentGroupsPage({
     });
     return Array.from(groupsById.values());
   }, [discoverGroupsQuery.data?.pages]);
+  const discoverTotal = discoverGroupsQuery.data?.pages[0]?.data.totalElements;
 
   useEffect(() => {
     if (activeSection !== "discover") return;
 
-    const root = discoverListRef.current;
+    // On narrow screens the list scrolls with the page, so watch the viewport.
+    const root = isCompactDiscoverLayout ? null : discoverListRef.current;
     const sentinel = discoverSentinelRef.current;
-    if (!root || !sentinel || !hasNextPage || isFetchNextPageError) {
+    if (
+      (!isCompactDiscoverLayout && !root) ||
+      !sentinel ||
+      !hasNextPage ||
+      isFetchNextPageError
+    ) {
       return;
     }
 
@@ -244,6 +246,7 @@ export function StudentGroupsPage({
     activeSection,
     fetchNextPage,
     hasNextPage,
+    isCompactDiscoverLayout,
     isFetchNextPageError,
     isFetchingNextPage,
     recruitingGroups.length,
@@ -283,17 +286,34 @@ export function StudentGroupsPage({
     setNeededRole(value);
   }
 
+  function updateCourseCode(value: "" | DiscoverCourseCode) {
+    resetDiscoverSelection();
+    setCourseCode(value);
+  }
+
+  function updateShowFullGroups(value: boolean) {
+    resetDiscoverSelection();
+    setShowFullGroups(value);
+  }
+
   function clearDiscoverFilters() {
     resetDiscoverSelection();
     setSearch("");
     setDebouncedSearch("");
     setStudentGpa("");
     setNeededRole("");
+    setCourseCode("");
+    setShowFullGroups(false);
   }
 
-  const hasDiscoverFilters = Boolean(
-    search.trim() || studentGpa || neededRole,
-  );
+  /** Filters other than the search box, counted on the phone "Filters" button. */
+  const extraFilterCount = [
+    courseCode,
+    neededRole,
+    studentGpa,
+    showFullGroups,
+  ].filter(Boolean).length;
+  const hasDiscoverFilters = Boolean(search.trim()) || extraFilterCount > 0;
 
 
   function confirmAcceptInvitation(invitation: InvitationDto) {
@@ -378,6 +398,7 @@ export function StudentGroupsPage({
               icon: <Search size={16} />,
               id: "discover",
               label: "Discover Groups",
+              shortLabel: "Discover",
             },
             {
               count: pendingInvitationCount + pendingRequestCount,
@@ -403,8 +424,17 @@ export function StudentGroupsPage({
             role="tab"
             type="button"
           >
-            {section.icon}
-            {section.label}
+            <span className="inline-flex max-[480px]:hidden">{section.icon}</span>
+            {"shortLabel" in section ? (
+              <>
+                <span className="max-[480px]:sr-only">{section.label}</span>
+                <span aria-hidden="true" className="min-[481px]:hidden">
+                  {section.shortLabel}
+                </span>
+              </>
+            ) : (
+              section.label
+            )}
             {typeof section.count === "number" && section.count > 0 && (
               <Badge tone={section.id === "invitations" ? "warning" : "neutral"}>
                 {section.count}
@@ -454,93 +484,105 @@ export function StudentGroupsPage({
         ))}
 
       {activeSection === "discover" && (
-        <div className="grid gap-6">
-          <PageHeader
-            actions={
-              <Button
-                icon={<Plus size={16} />}
-                onClick={() => setIsCreateOpen(true)}
-              >
-                Create group
-              </Button>
-            }
-            description="Find an active group that fits your project goals or create another workspace."
-            eyebrow="Student"
-            title="Discover Groups"
-          />
+        <div className="grid gap-4">
+          <header className="flex items-center justify-between gap-3">
+            <div className="grid min-w-0 gap-1">
+              <h1 className="m-0 text-2xl leading-tight font-bold text-foreground min-[761px]:text-[28px]">
+                Discover Groups
+              </h1>
+              <p className="m-0 text-sm text-muted max-[640px]:hidden">
+                Find a group with open spots and ask to join, or start your own.
+              </p>
+            </div>
+            <Button
+              className="shrink-0"
+              icon={<Plus size={16} />}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              Create group
+            </Button>
+          </header>
 
-          <Card className="grid min-h-[640px] grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] items-stretch overflow-hidden min-[1081px]:sticky min-[1081px]:top-6 min-[1081px]:h-[calc(100dvh-3rem)] max-[1080px]:min-h-0 max-[1080px]:grid-cols-1">
-            {/* ===== LEFT PANEL: Scrollable group list ===== */}
-            <div className="grid h-full min-h-[640px] grid-rows-[auto_minmax(0,1fr)] border-r border-border min-[1081px]:min-h-0 max-[1080px]:h-[560px] max-[1080px]:min-h-0 max-[1080px]:border-r-0 max-[1080px]:border-b max-[480px]:h-[520px]">
-              {/* Filters */}
-              <div className="border-b border-border p-4">
-                <div className="grid gap-3 min-[640px]:grid-cols-3 min-[1081px]:grid-cols-1">
-                  <TextInput
-                    icon={<Search size={16} />}
-                    label="Group name"
-                    onChange={(event) =>
-                      updateDiscoverSearch(event.target.value)
-                    }
-                    placeholder="Search by group name"
-                    value={search}
-                  />
-                  <TextInput
-                    hint="Max 4"
-                    label="Your GPA"
-                    max={4}
-                    min={0}
-                    onChange={(event) => updateStudentGpa(event.target.value)}
-                    placeholder="3.0"
-                    step="0.01"
-                    type="number"
-                    value={studentGpa}
-                  />
-                  <Select
-                    disabled={recruitmentRolesQuery.isLoading}
-                    label="Recruiting position"
-                    onChange={(event) =>
-                      updateNeededRole(
-                        event.target.value as
-                          | ""
-                          | GroupRecruitmentNeedDto["role"],
-                      )
-                    }
-                    value={neededRole}
+          <Card className="grid gap-2 p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <TextInput
+                aria-label="Search groups"
+                fieldClassName="min-w-[200px] flex-1"
+                icon={<Search size={16} />}
+                onChange={(event) => updateDiscoverSearch(event.target.value)}
+                placeholder="Search group, project, leader or group no."
+                shellClassName="h-10!"
+                value={search}
+              />
+              {isCompactDiscoverLayout ? (
+                <Button
+                  icon={<SlidersHorizontal size={16} />}
+                  onClick={() => setIsFilterSheetOpen(true)}
+                  variant="secondary"
+                >
+                  {extraFilterCount > 0 ? `Filters (${extraFilterCount})` : "Filters"}
+                </Button>
+              ) : (
+                <DiscoverFilterFields
+                  courseCode={courseCode}
+                  layout="bar"
+                  neededRole={neededRole}
+                  onCourseCodeChange={updateCourseCode}
+                  onNeededRoleChange={updateNeededRole}
+                  onShowFullGroupsChange={updateShowFullGroups}
+                  onStudentGpaChange={updateStudentGpa}
+                  roles={recruitmentRoles}
+                  rolesLoading={recruitmentRolesQuery.isLoading}
+                  showFullGroups={showFullGroups}
+                  studentGpa={studentGpa}
+                />
+              )}
+            </div>
+            {recruitmentRolesQuery.isError && (
+              <p className="m-0 text-xs text-red-600">
+                Recruiting positions could not be loaded. Try refreshing the
+                page.
+              </p>
+            )}
+          </Card>
+
+          <Card
+            className={cn(
+              "overflow-hidden p-0",
+              !isCompactDiscoverLayout &&
+                "sticky top-6 grid h-[calc(100dvh-3rem)] min-h-[520px] grid-cols-[minmax(340px,400px)_minmax(0,1fr)]",
+            )}
+          >
+            <div
+              className={cn(
+                "grid min-h-0 grid-rows-[auto_minmax(0,1fr)]",
+                !isCompactDiscoverLayout && "border-r border-border",
+              )}
+            >
+              <div className="flex min-h-10 items-center justify-between gap-2 border-b border-border px-3.5 py-1.5 text-xs text-muted">
+                <span aria-live="polite">
+                  {typeof discoverTotal === "number" &&
+                    `${discoverTotal} ${discoverTotal === 1 ? "group" : "groups"}${
+                      showFullGroups ? "" : " with open spots"
+                    }`}
+                </span>
+                {hasDiscoverFilters && (
+                  <button
+                    className="inline-flex items-center gap-1 border-0 bg-transparent p-0 font-semibold text-brand-primary"
+                    onClick={clearDiscoverFilters}
+                    type="button"
                   >
-                    <option value="">
-                      {recruitmentRolesQuery.isLoading
-                        ? "Loading positions..."
-                        : "All positions"}
-                    </option>
-                    {recruitmentRoles.map((role) => (
-                      <option key={role.code} value={role.code}>
-                        {role.displayNameEn || role.displayNameVi || role.code}
-                      </option>
-                    ))}
-                  </Select>
-                  {hasDiscoverFilters && (
-                    <Button
-                      className="justify-self-start"
-                      icon={<RotateCcw size={15} />}
-                      onClick={clearDiscoverFilters}
-                      size="sm"
-                      variant="secondary"
-                    >
-                      Clear filters
-                    </Button>
-                  )}
-                  {recruitmentRolesQuery.isError && (
-                    <p className="m-0 text-xs text-red-600 min-[640px]:col-span-full min-[1081px]:col-span-1">
-                      Recruiting positions could not be loaded. Try refreshing
-                      the page.
-                    </p>
-                  )}
-                </div>
+                    <RotateCcw size={13} />
+                    <span className="text-xs">Clear filters</span>
+                  </button>
+                )}
               </div>
 
-              {/* Group list with scroll */}
               <div
-                className="min-h-0 overflow-y-auto p-4 [scrollbar-gutter:stable]"
+                className={cn(
+                  !isCompactDiscoverLayout &&
+                    "min-h-0 overflow-y-auto [scrollbar-gutter:stable]",
+                )}
                 ref={discoverListRef}
               >
                 {discoverGroupsQuery.isPending ? (
@@ -548,28 +590,35 @@ export function StudentGroupsPage({
                 ) : discoverGroupsQuery.isError &&
                   recruitingGroups.length === 0 ? (
                   <EmptyState
-                    className="min-h-48 border-red-200 bg-red-50"
+                    className="m-3 min-h-48 border-red-200 bg-red-50"
                     description={getErrorMessage(discoverGroupsQuery.error)}
                     icon={<AlertTriangle size={22} />}
-                    title="Unable to load recruiting groups"
+                    title="Unable to load groups"
                   />
                 ) : recruitingGroups.length === 0 ? (
                   <EmptyState
-                    className="min-h-48"
-                    description="Try changing or clearing the filters, or create your own group."
+                    className="m-3 min-h-48"
+                    description={
+                      showFullGroups
+                        ? "Try changing or clearing the filters, or create your own group."
+                        : "No group with open spots matches. Turn on “Show full groups”, change the filters, or create your own group."
+                    }
                     icon={<Users size={22} />}
-                    title="No recruiting groups found"
+                    title="No groups found"
                   />
                 ) : (
-                  <div className="grid gap-3">
-                    {recruitingGroups.map((group) => (
-                      <DiscoverGroupCard
-                        active={selectedGroupId === group.id}
-                        group={group}
-                        key={group.id}
-                        onClick={setSelectedGroupId}
-                      />
-                    ))}
+                  <>
+                    <div className="divide-y divide-border">
+                      {recruitingGroups.map((group) => (
+                        <DiscoverGroupCard
+                          active={selectedGroupId === group.id}
+                          group={group}
+                          key={group.id}
+                          onClick={setSelectedGroupId}
+                          requested={pendingRequests.has(group.id)}
+                        />
+                      ))}
+                    </div>
                     <div
                       aria-hidden="true"
                       className="h-px w-full"
@@ -578,14 +627,14 @@ export function StudentGroupsPage({
                     {isFetchingNextPage && (
                       <div
                         aria-live="polite"
-                        className="inline-flex min-h-14 items-center justify-center gap-2 text-sm text-muted"
+                        className="inline-flex min-h-12 w-full items-center justify-center gap-2 text-sm text-muted"
                       >
                         <LoaderCircle className="animate-spin" size={17} />
                         Loading more groups...
                       </div>
                     )}
                     {isFetchNextPageError && (
-                      <div className="grid justify-items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-center">
+                      <div className="m-3 grid justify-items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-center">
                         <p className="m-0 text-sm text-red-700">
                           {getErrorMessage(discoverGroupsQuery.error)}
                         </p>
@@ -599,32 +648,66 @@ export function StudentGroupsPage({
                       </div>
                     )}
                     {!hasNextPage && !isFetchNextPageError && (
-                      <p className="m-0 py-2 text-center text-xs text-muted">
+                      <p className="m-0 border-t border-border py-3 text-center text-xs text-muted">
                         You have reached the end of the list.
                       </p>
                     )}
-                  </div>
+                  </>
                 )}
               </div>
             </div>
 
-            {/* ===== RIGHT PANEL: Independently scrollable group detail ===== */}
-            <div
-              className="h-full min-h-0 overflow-y-auto p-6 [scrollbar-gutter:stable] max-[1080px]:hidden"
-              ref={discoverDetailRef}
-            >
-              <DiscoverGroupDetail
-                groupId={selectedGroupId}
-                onCancelRequest={confirmCancelJoinRequest}
-                onRequestJoin={requestJoin}
-                pendingRequest={
-                  selectedGroupId
-                    ? pendingRequests.get(selectedGroupId) ?? null
-                    : null
-                }
-              />
-            </div>
+            {!isCompactDiscoverLayout && (
+              <div className="min-h-0 overflow-hidden">
+                <DiscoverGroupDetail
+                  groupId={selectedGroupId}
+                  onCancelRequest={confirmCancelJoinRequest}
+                  onRequestJoin={requestJoin}
+                  pendingRequest={
+                    selectedGroupId
+                      ? pendingRequests.get(selectedGroupId) ?? null
+                      : null
+                  }
+                />
+              </div>
+            )}
           </Card>
+
+          {isFilterSheetOpen && (
+            <ResponsiveDialog
+              closeLabel="Close filters"
+              footer={
+                <>
+                  <Button
+                    disabled={!hasDiscoverFilters}
+                    onClick={clearDiscoverFilters}
+                    variant="secondary"
+                  >
+                    Clear all
+                  </Button>
+                  <Button onClick={() => setIsFilterSheetOpen(false)}>
+                    Show results
+                  </Button>
+                </>
+              }
+              onClose={() => setIsFilterSheetOpen(false)}
+              title="Filters"
+            >
+              <DiscoverFilterFields
+                courseCode={courseCode}
+                layout="sheet"
+                neededRole={neededRole}
+                onCourseCodeChange={updateCourseCode}
+                onNeededRoleChange={updateNeededRole}
+                onShowFullGroupsChange={updateShowFullGroups}
+                onStudentGpaChange={updateStudentGpa}
+                roles={recruitmentRoles}
+                rolesLoading={recruitmentRolesQuery.isLoading}
+                showFullGroups={showFullGroups}
+                studentGpa={studentGpa}
+              />
+            </ResponsiveDialog>
+          )}
         </div>
       )}
 

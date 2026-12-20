@@ -6,6 +6,7 @@ import { StudentGroupsPage } from "./student-groups-page";
 const mocks = vi.hoisted(() => ({
   cancelJoinRequest: vi.fn(),
   compactLayout: false,
+  discoverQueries: [] as Array<Record<string, unknown>>,
   pendingRequest: {
     courseCode: "EXE101",
     createdAt: "2026-10-20T01:00:00Z",
@@ -41,12 +42,15 @@ vi.mock("../../hooks", () => ({
   useCreateGroup: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useCreateJoinRequest: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useDeclineInvitation: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useDiscoverGroups: () => ({
+  useDiscoverGroups: (query: Record<string, unknown>) => {
+    mocks.discoverQueries.push(query);
+    return {
     data: {
       pages: [
         {
           data: {
             content: [{ id: 42, name: "Spark Team" }],
+            totalElements: 1,
           },
         },
       ],
@@ -57,7 +61,8 @@ vi.mock("../../hooks", () => ({
     isFetchNextPageError: false,
     isFetchingNextPage: false,
     isPending: false,
-  }),
+    };
+  },
   useGroup: () => ({ data: undefined, isError: false, isLoading: false }),
   useMyGroups: () => ({ data: { data: [] }, isLoading: false }),
   useMyInvitations: () => ({ data: { data: [] }, isLoading: false }),
@@ -79,10 +84,17 @@ vi.mock("./discover-group-card", () => ({
   DiscoverGroupCard: ({
     group,
     onClick,
+    requested,
   }: {
     group: { id: number; name: string };
     onClick: (groupId: number) => void;
-  }) => <button onClick={() => onClick(group.id)}>Open {group.name}</button>,
+    requested?: boolean;
+  }) => (
+    <button onClick={() => onClick(group.id)}>
+      Open {group.name}
+      {requested ? " (requested)" : ""}
+    </button>
+  ),
 }));
 
 vi.mock("./discover-group-detail", () => ({
@@ -129,7 +141,9 @@ function installMatchMedia() {
 
 async function confirmCancellation(entryPoint: "detail" | "modal") {
   render(<StudentGroupsPage initialSection="discover" />);
-  fireEvent.click(screen.getByRole("button", { name: "Open Spark Team" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open Spark Team (requested)" }),
+  );
   fireEvent.click(
     screen.getByRole("button", {
       name:
@@ -171,5 +185,65 @@ describe("StudentGroupsPage join-request cancellation", () => {
     installMatchMedia();
 
     await confirmCancellation("modal");
+  });
+});
+
+describe("StudentGroupsPage discovery filters", () => {
+  beforeEach(() => {
+    mocks.discoverQueries.length = 0;
+    mocks.compactLayout = false;
+    installMatchMedia();
+    HTMLElement.prototype.scrollTo = vi.fn();
+  });
+
+  const lastQuery = () => mocks.discoverQueries.at(-1);
+
+  it("shows only groups with open spots until full groups are turned on", () => {
+    render(<StudentGroupsPage initialSection="discover" />);
+
+    expect(lastQuery()).toMatchObject({ availableOnly: true });
+    expect(screen.getByText("1 group with open spots")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show full groups" }));
+
+    expect(lastQuery()?.availableOnly).toBeUndefined();
+    expect(screen.getByText("1 group")).toBeInTheDocument();
+  });
+
+  it("filters by course and clears every filter at once", () => {
+    render(<StudentGroupsPage initialSection="discover" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "EXE201" }));
+    expect(lastQuery()).toMatchObject({ courseCode: "EXE201" });
+    expect(screen.getByRole("button", { name: "EXE201" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(lastQuery()?.courseCode).toBeUndefined();
+    expect(lastQuery()).toMatchObject({ availableOnly: true });
+  });
+
+  it("marks groups the student already asked to join", () => {
+    render(<StudentGroupsPage initialSection="discover" />);
+
+    expect(
+      screen.getByRole("button", { name: "Open Spark Team (requested)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("moves the filters into a sheet on narrow screens", () => {
+    mocks.compactLayout = true;
+    installMatchMedia();
+    render(<StudentGroupsPage initialSection="discover" />);
+
+    expect(screen.queryByRole("button", { name: "EXE101" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "EXE101" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show results" }));
+
+    expect(lastQuery()).toMatchObject({ courseCode: "EXE101" });
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
   });
 });

@@ -243,7 +243,16 @@ export type DiscoverGroupsQuery = {
   name?: string;
   studentGpa?: number;
   neededRole?: GroupRecruitmentNeedDto["role"];
+  /** Only groups that are not locked and still have room. */
+  availableOnly?: boolean;
+  courseCode?: DiscoverCourseCode;
 };
+
+export const DISCOVER_COURSE_CODES = ["EXE101", "EXE201"] as const;
+export type DiscoverCourseCode = (typeof DISCOVER_COURSE_CODES)[number];
+
+/** Mirrors StudentGroup.MAX_MEMBERS on the backend. */
+export const MAX_GROUP_MEMBERS = 6;
 
 export type AdminGroupStatusFilter = "ACTIVE" | "INACTIVE" | "ALL";
 
