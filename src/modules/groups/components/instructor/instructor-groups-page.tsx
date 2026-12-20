@@ -68,7 +68,7 @@ function describeCount(total: number, assignment: InstructorGroupAssignmentFilte
     case "AVAILABLE":
       return `${total} available ${groups}`;
     case "MINE":
-      return `${total} of your ${groups}`;
+      return `You supervise ${total} ${groups}`;
     case "OTHER":
       return `${total} ${groups} with other instructors`;
     default:
