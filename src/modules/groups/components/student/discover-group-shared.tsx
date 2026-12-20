@@ -127,7 +127,7 @@ function displayValue(value: string | number | null | undefined) {
   return value === null || value === undefined || value === "" ? "-" : value;
 }
 
-function ProjectDescription({ text }: { text: string }) {
+export function ProjectDescription({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const isLong = text.length > 280;
 

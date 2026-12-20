@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 
 import { ApiError, queryKeys } from "@/shared/lib";
 import type { ApiResponse } from "@/shared/types";
@@ -17,18 +23,38 @@ import type {
   AssignGroupInstructorVariables,
   AssignGroupMentorVariables,
   InstructorGroupBoardQuery,
+  InstructorGroupBoardResponseDto,
   InstructorGroupsQuery,
   UnassignGroupRoleVariables,
 } from "../types/instructor-groups.types";
 
+export const INSTRUCTOR_GROUP_BOARD_PAGE_SIZE = 20;
+
+/** The instructor group board, loaded page after page as the list scrolls. */
 export function useInstructorGroupBoard(
-  query: InstructorGroupBoardQuery = {},
+  query: Omit<InstructorGroupBoardQuery, "page"> = {},
   enabled = true,
 ) {
-  return useQuery({
+  const queryKey = queryKeys.groups.instructorBoard({ ...query, infinite: true });
+
+  return useInfiniteQuery<
+    ApiResponse<InstructorGroupBoardResponseDto>,
+    Error,
+    InfiniteData<ApiResponse<InstructorGroupBoardResponseDto>>,
+    typeof queryKey,
+    number
+  >({
     enabled,
-    queryFn: () => listInstructorGroupBoard(query),
-    queryKey: queryKeys.groups.instructorBoard(query),
+    getNextPageParam: (lastPage) =>
+      lastPage.data.groups.hasNext ? lastPage.data.groups.page + 1 : undefined,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      listInstructorGroupBoard({
+        ...query,
+        page: pageParam,
+        size: query.size ?? INSTRUCTOR_GROUP_BOARD_PAGE_SIZE,
+      }),
+    queryKey,
     refetchOnWindowFocus: true,
     retry: (failureCount, error) => {
       if (error instanceof ApiError && error.status < 500) return false;
