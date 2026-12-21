@@ -41,6 +41,19 @@ describe("route protection proxy", () => {
     },
   );
 
+  it("lets Google's return to the calendar callback through without the cookie", () => {
+    const response = proxy(
+      new NextRequest(
+        "https://startup.f-spark.vn/mentor/google-calendar/callback?code=abc&state=xyz",
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      proxy(new NextRequest("https://startup.f-spark.vn/mentor/google-calendar")).status,
+    ).toBe(307);
+  });
+
   it("lets public pages through without a sign-in", () => {
     for (const path of ["/", "/login", "/administrator-help"]) {
       const response = proxy(new NextRequest(`https://startup.f-spark.vn${path}`));

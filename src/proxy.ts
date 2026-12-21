@@ -21,9 +21,17 @@ const PROTECTED_PREFIXES = [
   "/change-password",
 ];
 
+// Pages another site redirects to. A SameSite=Strict refresh cookie is not sent on
+// that cross-site navigation, so these pages restore the session in the browser
+// (the app shell sends the user to login if there is none) instead of being bounced here.
+const CROSS_SITE_RETURN_PATHS = ["/mentor/google-calendar/callback"];
+
 const securityHeaderOptions = securityHeaderOptionsFromEnv();
 
 function isProtected(pathname: string) {
+  if (CROSS_SITE_RETURN_PATHS.includes(pathname)) {
+    return false;
+  }
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
