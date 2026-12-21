@@ -6,6 +6,10 @@ import type { PositionedCalendarEvent } from "./availability-calendar.types";
 import { MeetingDetailsDialog } from "./meeting-details-dialog";
 import { TimelineEventCard } from "./timeline-day-canvas";
 
+vi.mock("../hooks", () => ({
+  useCancelMeeting: () => ({ isPending: false, mutateAsync: vi.fn() }),
+}));
+
 vi.mock("@/modules/features", () => ({
   useAdminFeatures: () => ({ data: undefined }),
   useFeatureEnabled: () => ({ enabled: true, isLoading: false }),

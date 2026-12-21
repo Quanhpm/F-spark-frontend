@@ -1,12 +1,22 @@
 "use client";
 
-import { Clock3, ExternalLink } from "lucide-react";
+import { useRef, useState } from "react";
+import { Clock3, ExternalLink, XCircle } from "lucide-react";
+import { toast } from "sonner";
 
-import { Badge, Button, ResponsiveDialog } from "@/shared/components";
+import {
+  ActionConfirmDialog,
+  Badge,
+  Button,
+  ResponsiveDialog,
+  TextInput,
+} from "@/shared/components";
 
+import { useCancelMeeting } from "../hooks";
 import type { MentorMeetingDto } from "../types";
 import {
   formatDate,
+  formatDateTime,
   formatMentorIdentity,
   formatTime,
   getCalendarEventStatusTone,
@@ -15,7 +25,7 @@ import {
 import { GoogleCalendarSyncNote } from "./google-calendar-sync-note";
 import { MeetingConfirmationStatus } from "./meeting-confirmation-status";
 
-/** A booked meeting opened from the mentor's availability calendar. */
+/** A booked meeting opened from the mentor's own availability calendar. */
 export function MeetingDetailsDialog({
   meeting,
   onClose,
@@ -23,6 +33,53 @@ export function MeetingDetailsDialog({
   meeting: MentorMeetingDto;
   onClose: () => void;
 }) {
+  const cancelMutation = useCancelMeeting();
+  const [canceling, setCanceling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const canceled = useRef(false);
+  const canCancel = meeting.status === "SCHEDULED";
+
+  if (canceling) {
+    return (
+      <ActionConfirmDialog
+        confirmDisabled={!cancelReason.trim()}
+        confirmLabel="Cancel meeting"
+        description={`Cancel the meeting for ${meeting.groupName} scheduled on ${formatDateTime(meeting.startAt)}? The group is notified and the Google Calendar event is removed.`}
+        onClose={() => {
+          if (canceled.current) {
+            onClose();
+            return;
+          }
+          setCancelReason("");
+          setCanceling(false);
+        }}
+        onConfirm={async () => {
+          await cancelMutation.mutateAsync({
+            groupId: meeting.groupId,
+            meetingId: meeting.id,
+            reason: cancelReason.trim(),
+          });
+          canceled.current = true;
+          toast.success("Meeting canceled.");
+        }}
+        pendingLabel="Canceling..."
+        title="Cancel mentor meeting?"
+        tone="danger"
+      >
+        <TextInput
+          autoFocus
+          id="calendar-meeting-cancel-reason"
+          label="Cancellation reason"
+          maxLength={500}
+          onChange={(event) => setCancelReason(event.target.value)}
+          placeholder="Enter a reason for canceling this meeting"
+          required
+          value={cancelReason}
+        />
+      </ActionConfirmDialog>
+    );
+  }
+
   const details = [
     { label: "Group", value: `${meeting.groupName} · ${meeting.groupNo}` },
     { label: "Mentor", value: formatMentorIdentity(meeting) },
@@ -38,9 +95,20 @@ export function MeetingDetailsDialog({
       closeLabel="Close meeting details"
       description={formatDate(meeting.startAt)}
       footer={
-        <Button onClick={onClose} variant="secondary">
-          Close
-        </Button>
+        <>
+          {canCancel && (
+            <Button
+              icon={<XCircle size={16} />}
+              onClick={() => setCanceling(true)}
+              variant="danger"
+            >
+              Cancel meeting
+            </Button>
+          )}
+          <Button onClick={onClose} variant="secondary">
+            Close
+          </Button>
+        </>
       }
       onClose={onClose}
       title="Booked meeting"
