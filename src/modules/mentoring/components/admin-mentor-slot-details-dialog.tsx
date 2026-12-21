@@ -117,15 +117,19 @@ function SlotDetailCard({ slot }: { slot: AdminMentorSlotDetailDto }) {
             Meeting link
           </dt>
           <dd className="m-0 min-w-0">
-            <a
-              className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-all text-brand-primary underline-offset-4 hover:underline"
-              href={slot.meetLink}
-              rel="noreferrer"
-              target="_blank"
-            >
-              <span className="min-w-0 break-all">{slot.meetLink}</span>
-              <ExternalLink aria-hidden="true" className="shrink-0" size={14} />
-            </a>
+            {slot.meetLink ? (
+              <a
+                className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-all text-brand-primary underline-offset-4 hover:underline"
+                href={slot.meetLink}
+                rel="noreferrer"
+                target="_blank"
+              >
+                <span className="min-w-0 break-all">{slot.meetLink}</span>
+                <ExternalLink aria-hidden="true" className="shrink-0" size={14} />
+              </a>
+            ) : (
+              <span className="text-muted">Created by Google Calendar when booked</span>
+            )}
           </dd>
         </div>
       </dl>

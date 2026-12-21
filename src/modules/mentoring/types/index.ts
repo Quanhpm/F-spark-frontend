@@ -52,7 +52,8 @@ export type MentorAvailabilitySlotDto = {
   mentorName: string;
   startAt: ISODateTimeString;
   endAt: ISODateTimeString;
-  meetLink: string;
+  /** Empty when the mentor connected Google Calendar: Google creates the link on booking. */
+  meetLink: string | null;
   note: string | null;
   status: SlotStatus;
   createdAt: ISODateTimeString;
@@ -89,6 +90,24 @@ export type MentorMeetingDto = {
   createdAt: ISODateTimeString;
   updatedAt: ISODateTimeString;
   attendanceSummary?: MeetingAttendanceSummaryDto;
+  googleSyncStatus?: GoogleCalendarSyncStatus;
+};
+
+export type GoogleCalendarSyncStatus = "NONE" | "PENDING" | "SYNCED" | "FAILED";
+
+export type GoogleCalendarStatusDto = {
+  enabled: boolean;
+  connected: boolean;
+  googleEmail: string | null;
+  connectedAt: ISODateTimeString | null;
+  lastError: string | null;
+  lastErrorAt: ISODateTimeString | null;
+};
+
+export type GoogleCalendarCallbackRequest = {
+  code: string;
+  state: string;
+  redirectUri: string;
 };
 
 export type MeetingAttendanceStatus = "PRESENT" | "LATE" | "ABSENT" | "EXCUSED";
@@ -274,7 +293,7 @@ export type AdminMentorSlotDetailDto = {
   startAt: ISODateTimeString;
   endAt: ISODateTimeString;
   status: SlotStatus;
-  meetLink: string;
+  meetLink: string | null;
   note: string | null;
   createdAt: ISODateTimeString;
   updatedAt: ISODateTimeString;
@@ -291,7 +310,7 @@ export type AdminMentorSlotDetailDto = {
 export type CreateAvailabilitySlotRequest = {
   startAt: ISODateTimeString;
   endAt: ISODateTimeString;
-  meetLink: string;
+  meetLink?: string;
   note?: string;
 };
 

@@ -72,6 +72,7 @@ export const queryKeys = {
   mentoring: {
     all: ["mentoring"] as const,
     availability: () => [...queryKeys.mentoring.all, "availability"] as const,
+    googleCalendar: () => [...queryKeys.mentoring.all, "google-calendar"] as const,
     adminMeetingsAll: () =>
       [...queryKeys.mentoring.all, "admin", "meetings"] as const,
     adminMeetings: (filters?: QueryFilters) =>

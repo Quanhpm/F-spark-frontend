@@ -88,15 +88,21 @@ export function SlotDetailsDialog({
           </p>
         </div>
 
-        <a
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-center text-sm font-medium !text-white transition-[background,box-shadow,transform] duration-[160ms] hover:bg-brand-primary-hover focus-visible:outline-0 focus-visible:shadow-[0_0_0_4px_rgba(237,161,47,0.16)] active:scale-[0.98]"
-          href={slot.meetLink}
-          rel="noreferrer"
-          target="_blank"
-        >
-          <ExternalLink aria-hidden="true" size={16} />
-          Open Google Meet
-        </a>
+        {slot.meetLink ? (
+          <a
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-center text-sm font-medium !text-white transition-[background,box-shadow,transform] duration-[160ms] hover:bg-brand-primary-hover focus-visible:outline-0 focus-visible:shadow-[0_0_0_4px_rgba(237,161,47,0.16)] active:scale-[0.98]"
+            href={slot.meetLink}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <ExternalLink aria-hidden="true" size={16} />
+            Open Google Meet
+          </a>
+        ) : (
+          <p className="m-0 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">
+            Google Calendar creates the Meet link when a group books this slot.
+          </p>
+        )}
       </div>
     </ResponsiveDialog>
   );

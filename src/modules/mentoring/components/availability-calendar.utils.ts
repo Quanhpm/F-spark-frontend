@@ -167,7 +167,7 @@ export function createFormFromSlot(
 ): SlotFormState {
   return {
     endAt: toLocalDateTimeInput(slot.endAt),
-    meetLink: slot.meetLink,
+    meetLink: slot.meetLink ?? "",
     note: slot.note ?? "",
     startAt: toLocalDateTimeInput(slot.startAt),
   };
@@ -458,7 +458,10 @@ export function positionOverlappingEvents(
   return positionedEvents;
 }
 
-export function validateSlotForm(form: SlotFormState): string | null {
+export function validateSlotForm(
+  form: SlotFormState,
+  options: { meetLinkOptional?: boolean } = {},
+): string | null {
   if (!form.startAt || !form.endAt) {
     return "Start and end time are required.";
   }
@@ -493,7 +496,12 @@ export function validateSlotForm(form: SlotFormState): string | null {
     return "Availability slots must start and end on the same day (Asia/Ho_Chi_Minh).";
   }
 
-  if (!MEET_LINK_REGEX.test(form.meetLink.trim())) {
+  const meetLink = form.meetLink.trim();
+  if (!meetLink && options.meetLinkOptional) {
+    return null;
+  }
+
+  if (!MEET_LINK_REGEX.test(meetLink)) {
     return "Meet link must match https://meet.google.com/abc-defg-hij.";
   }
 
@@ -505,7 +513,7 @@ export function createSlotPayload(
 ): CreateAvailabilitySlotRequest {
   return {
     endAt: toIsoDateTime(form.endAt),
-    meetLink: form.meetLink.trim(),
+    meetLink: optional(form.meetLink),
     note: optional(form.note),
     startAt: toIsoDateTime(form.startAt),
   };

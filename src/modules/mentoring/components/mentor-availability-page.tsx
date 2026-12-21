@@ -21,6 +21,7 @@ import {
 import {
   useCancelSlot,
   useCreateSlot,
+  useGoogleCalendarStatus,
   useMyAvailability,
   useMyCalendarMeetings,
   useUpdateSlot,
@@ -53,6 +54,7 @@ import {
 import { AvailabilityDayTimeline } from "./availability-day-timeline";
 import { AvailabilityWeekTimeline } from "./availability-week-timeline";
 import { ConfirmDialog } from "./confirm-dialog";
+import { GoogleCalendarCard } from "./google-calendar-card";
 import { MiniMonthCalendar } from "./mini-month-calendar";
 import { SelectedEventPanel } from "./selected-event-panel";
 import { SlotDetailsDialog } from "./slot-details-dialog";
@@ -81,6 +83,8 @@ export function MentorAvailabilityPage() {
   const createSlotMutation = useCreateSlot();
   const updateSlotMutation = useUpdateSlot();
   const cancelSlotMutation = useCancelSlot();
+  const googleCalendar = useGoogleCalendarStatus().data?.data;
+  const googleCreatesMeetLinks = Boolean(googleCalendar?.enabled && googleCalendar.connected);
   const selectedSlot =
     selectedEvent?.kind === "SLOT" ? selectedEvent.slot : null;
 
@@ -197,6 +201,8 @@ export function MentorAvailabilityPage() {
         eyebrow="Mentor"
         title="Availability"
       />
+
+      <GoogleCalendarCard />
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-4 border-b border-border p-4 min-[761px]:p-5">
@@ -366,6 +372,7 @@ export function MentorAvailabilityPage() {
         <SlotFormModal
           mode="create"
           onClose={() => setModal(null)}
+          meetLinkOptional={googleCreatesMeetLinks}
           onSubmit={handleCreateSlot}
         />
       )}
@@ -377,6 +384,7 @@ export function MentorAvailabilityPage() {
             setModal(null);
             setSelectedEvent(null);
           }}
+          meetLinkOptional={googleCreatesMeetLinks}
           onSubmit={handleCreateSlot}
           slot={selectedSlot}
         />
@@ -384,6 +392,7 @@ export function MentorAvailabilityPage() {
 
       {modal === "edit" && selectedSlot && (
         <SlotFormModal
+          meetLinkOptional={googleCreatesMeetLinks}
           mode="edit"
           onClose={() => {
             setModal(null);

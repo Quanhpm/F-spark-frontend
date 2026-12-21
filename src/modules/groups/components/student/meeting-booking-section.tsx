@@ -409,6 +409,11 @@ export function MeetingBookingSection({
                               <ExternalLink size={14} /> Open meeting link
                             </a>
                           )}
+                          {!meeting.meetLink && meeting.status === "SCHEDULED" && (
+                            <p className="m-0 text-sm text-muted">
+                              The Google Meet link is being created. Check back in a minute.
+                            </p>
+                          )}
                           {meeting.evidenceImageUrl ? (
                             <div className="grid gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
                               <span>

@@ -24,6 +24,8 @@ import type {
   StudentAttendanceSummaryDto,
   CreateMentorMeetingRequest,
   CreateAvailabilitySlotRequest,
+  GoogleCalendarCallbackRequest,
+  GoogleCalendarStatusDto,
   MentorAvailabilitySlotDto,
   MentorMeetingDto,
   MeetingReopenEventDto,
@@ -258,4 +260,26 @@ export function getMeetingReopenHistory(meetingId: number) {
   return apiGet<ApiResponse<MeetingReopenEventDto[]>>(
     `/api/admin/meetings/${meetingId}/reopen-history`,
   );
+}
+
+export function getGoogleCalendarStatus() {
+  return apiGet<ApiResponse<GoogleCalendarStatusDto>>("/api/mentor/google-calendar");
+}
+
+export function startGoogleCalendarConnect(redirectUri: string) {
+  return apiPost<ApiResponse<{ authorizationUrl: string }>>(
+    "/api/mentor/google-calendar/connect",
+    { redirectUri },
+  );
+}
+
+export function completeGoogleCalendarConnect(payload: GoogleCalendarCallbackRequest) {
+  return apiPost<ApiResponse<GoogleCalendarStatusDto>>(
+    "/api/mentor/google-calendar/callback",
+    payload,
+  );
+}
+
+export function disconnectGoogleCalendar() {
+  return apiDelete<ApiResponse<GoogleCalendarStatusDto>>("/api/mentor/google-calendar");
 }

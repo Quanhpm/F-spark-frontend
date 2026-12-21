@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SlotFormState } from "./availability-calendar.types";
 import {
+  createSlotPayload,
   formatMentorIdentity,
   getMeetingDisplayStatus,
   getSlotEndDateTimeLocal,
@@ -44,6 +45,22 @@ describe("availability calendar time rules", () => {
     expect(
       validateSlotForm(form("2026-10-14T09:17", "2026-10-14T11:32")),
     ).toBeNull();
+  });
+
+  it("lets a mentor with Google Calendar connected leave the Meet link empty", () => {
+    const withoutLink = { ...form("2026-10-14T09:17", "2026-10-14T11:32"), meetLink: "  " };
+
+    expect(validateSlotForm(withoutLink)).toBe(
+      "Meet link must match https://meet.google.com/abc-defg-hij.",
+    );
+    expect(validateSlotForm(withoutLink, { meetLinkOptional: true })).toBeNull();
+    expect(createSlotPayload(withoutLink).meetLink).toBeUndefined();
+    expect(
+      validateSlotForm(
+        { ...withoutLink, meetLink: "https://zoom.us/j/1" },
+        { meetLinkOptional: true },
+      ),
+    ).toBe("Meet link must match https://meet.google.com/abc-defg-hij.");
   });
 
   it("rejects a slot whose calculated end is on the next business day", () => {

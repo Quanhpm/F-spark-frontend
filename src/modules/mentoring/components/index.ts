@@ -1,4 +1,7 @@
 export { MentorAvailabilityPage } from "./mentor-availability-page";
+export { GoogleCalendarCallbackPage } from "./google-calendar-callback-page";
+export { GoogleCalendarCard } from "./google-calendar-card";
+export { GoogleCalendarSyncNote } from "./google-calendar-sync-note";
 export { MentorMeetingsPage } from "./mentor-meetings-page";
 export { ReopenMeetingDialog } from "./reopen-meeting-dialog";
 export { MeetingReopenHistoryDialog } from "./meeting-reopen-history-dialog";

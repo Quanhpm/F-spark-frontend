@@ -28,11 +28,14 @@ import {
 } from "./availability-calendar.utils";
 
 export function SlotFormModal({
+  meetLinkOptional = false,
   mode,
   onClose,
   onSubmit,
   slot,
 }: {
+  /** True when Google Calendar is connected and creates the Meet link on booking. */
+  meetLinkOptional?: boolean;
   mode: "create" | "duplicate" | "edit";
   onClose: () => void;
   onSubmit: (form: SlotFormState) => Promise<unknown>;
@@ -81,7 +84,7 @@ export function SlotFormModal({
     event.preventDefault();
     setFormError("");
 
-    const validationError = validateSlotForm(form);
+    const validationError = validateSlotForm(form, { meetLinkOptional });
     if (validationError) {
       setFormError(validationError);
       return;
@@ -120,7 +123,7 @@ export function SlotFormModal({
               isSubmitting ||
               !form.startAt ||
               !form.endAt ||
-              !form.meetLink.trim() ||
+              (!meetLinkOptional && !form.meetLink.trim()) ||
               invalidStartPrecision ||
               invalidDuration
             }
@@ -185,10 +188,15 @@ export function SlotFormModal({
           value={form.endAt}
         />
         <TextInput
+          hint={
+            meetLinkOptional
+              ? "Optional: leave empty and Google creates a Meet link when a group books."
+              : undefined
+          }
           label="Google Meet link"
           onChange={(event) => updateField("meetLink", event.target.value)}
           placeholder="https://meet.google.com/abc-defg-hij"
-          required
+          required={!meetLinkOptional}
           value={form.meetLink}
         />
         <TextInput
