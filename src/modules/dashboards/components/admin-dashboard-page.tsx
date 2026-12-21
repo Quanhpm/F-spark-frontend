@@ -2,6 +2,8 @@
 
 import {
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   CircleGauge,
   ExternalLink,
@@ -9,10 +11,11 @@ import {
   Users,
   UserRoundCheck,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -23,7 +26,7 @@ import {
 import { ApiError, cn } from "@/shared/lib";
 import { getGroupMentors } from "@/modules/groups";
 
-import { useAdminDashboard } from "../hooks";
+import { useAdminDashboard, useAdminDashboardTimeline } from "../hooks";
 import { AdminGroupProgressReport } from "./admin-group-progress-report";
 import { AdminOverviewSection } from "./admin-overview-section";
 import type {
@@ -32,6 +35,7 @@ import type {
   AdminDashboardMeetingDto,
   AdminDashboardMentorDto,
   AdminDashboardProjectDto,
+  AdminDashboardTimelineScope,
   DashboardRecord,
 } from "../types";
 
@@ -263,13 +267,109 @@ function DashboardErrorPanel({
   );
 }
 
-function TimelineTable({ items }: { items: AdminDashboardMeetingDto[] }) {
+const TIMELINE_PAGE_SIZE = 10;
+
+const timelineScopes: { label: string; scope: AdminDashboardTimelineScope }[] = [
+  { label: "Upcoming", scope: "UPCOMING" },
+  { label: "Past", scope: "PAST" },
+];
+
+function TimelineCard() {
+  const [scope, setScope] = useState<AdminDashboardTimelineScope>("UPCOMING");
+  const [page, setPage] = useState(0);
+  const timelineQuery = useAdminDashboardTimeline({ page, scope, size: TIMELINE_PAGE_SIZE });
+  const result = timelineQuery.data?.data;
+  const items = getArray(result?.content);
+
+  function chooseScope(next: AdminDashboardTimelineScope) {
+    setScope(next);
+    setPage(0);
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        actions={
+          <div aria-label="Timeline range" className="flex gap-1" role="group">
+            {timelineScopes.map((option) => (
+              <Button
+                aria-pressed={scope === option.scope}
+                key={option.scope}
+                onClick={() => chooseScope(option.scope)}
+                size="sm"
+                variant={scope === option.scope ? "primary" : "secondary"}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+        }
+        description={
+          scope === "UPCOMING"
+            ? "Mentor meetings from now on, soonest first."
+            : "Mentor meetings that already started, most recent first."
+        }
+        title="Timeline"
+      />
+      <CardContent>
+        {timelineQuery.isLoading ? (
+          <LoadingState className="min-h-56" title="Loading Timeline" />
+        ) : timelineQuery.isError ? (
+          <div className={errorPanelClassName}>{getErrorMessage(timelineQuery.error)}</div>
+        ) : (
+          <div className="grid gap-4">
+            <TimelineTable items={items} scope={scope} />
+            {result && result.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm text-muted">
+                  Page {result.number + 1} of {result.totalPages} · {formatNumber(result.totalElements)} meetings
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    disabled={!result.hasPrevious || timelineQuery.isFetching}
+                    icon={<ChevronLeft size={16} />}
+                    onClick={() => setPage((value) => Math.max(0, value - 1))}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    disabled={!result.hasNext || timelineQuery.isFetching}
+                    icon={<ChevronRight size={16} />}
+                    onClick={() => setPage((value) => value + 1)}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TimelineTable({
+  items,
+  scope,
+}: {
+  items: AdminDashboardMeetingDto[];
+  scope: AdminDashboardTimelineScope;
+}) {
   if (items.length === 0) {
     return (
       <EmptyState
-        description="No scheduled timeline items were returned by the dashboard API."
+        description={
+          scope === "UPCOMING"
+            ? "No mentor meetings are scheduled from now on."
+            : "No mentor meetings have taken place yet."
+        }
         icon={<CalendarClock size={22} />}
-        title="No timeline items"
+        title={scope === "UPCOMING" ? "No upcoming meetings" : "No past meetings"}
       />
     );
   }
@@ -813,13 +913,11 @@ export function AdminDashboardPage() {
     groupsQuery,
     mentorsQuery,
     projectsQuery,
-    timelineQuery,
   } = useAdminDashboard();
 
   const projects = getArray(projectsQuery.data?.data);
   const mentors = getArray(mentorsQuery.data?.data);
   const groups = getArray(groupsQuery.data?.data);
-  const timeline = getArray(timelineQuery.data?.data);
   const executionStatus = isRecord(executionStatusQuery.data?.data)
     ? (executionStatusQuery.data.data as AdminDashboardExecutionStatusDto)
     : null;
@@ -828,14 +926,12 @@ export function AdminDashboardPage() {
     groupsQuery,
     mentorsQuery,
     projectsQuery,
-    timelineQuery,
   ].every((query) => query.isLoading);
   const errors = [
     { label: "Execution status", query: executionStatusQuery },
     { label: "Projects", query: projectsQuery },
     { label: "Mentors", query: mentorsQuery },
     { label: "Groups", query: groupsQuery },
-    { label: "Timeline", query: timelineQuery },
   ]
     .filter(({ query }) => query.isError)
     .map(({ label, query }) => ({
@@ -874,9 +970,12 @@ export function AdminDashboardPage() {
     "activeGroups",
     "activeGroupCount",
   ]);
-  const scheduledMeetings =
+  const executionStats: DashboardRecord = isRecord(executionRecord.stats)
+    ? (executionRecord.stats as DashboardRecord)
+    : {};
+  const totalMeetings =
     getNumber(executionRecord, ["scheduledMeetings", "meetingCount"]) ??
-    timeline.length;
+    getNumber(executionStats, ["totalMeetings"]);
 
   return (
     <div className={pageClassName}>
@@ -892,7 +991,7 @@ export function AdminDashboardPage() {
 
       {isInitialLoading ? (
         <LoadingState
-          description="Loading projects, mentors, groups, execution status, and timeline data."
+          description="Loading projects, mentors, groups, and execution status."
           title="Loading admin dashboard"
         />
       ) : (
@@ -929,7 +1028,11 @@ export function AdminDashboardPage() {
               value={formatNumber(totalGroups)}
             />
             <OverviewCard
-              description={`${formatNumber(scheduledMeetings)} timeline items loaded`}
+              description={
+                totalMeetings === null
+                  ? "Execution status from the dashboard API."
+                  : `${formatNumber(totalMeetings)} mentor meetings in total`
+              }
               icon={
                 progress === null ? (
                   <CircleGauge size={21} />
@@ -944,14 +1047,7 @@ export function AdminDashboardPage() {
           </div>
 
           <div className={twoColumnClassName}>
-            <DataCard
-              description="Upcoming and recent admin-visible meetings."
-              error={timelineQuery.error}
-              isLoading={timelineQuery.isLoading}
-              title="Timeline"
-            >
-              <TimelineTable items={timeline} />
-            </DataCard>
+            <TimelineCard />
 
             <DataCard
               description="Execution status snapshot from the backend."

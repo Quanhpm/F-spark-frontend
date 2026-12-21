@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/shared/lib";
 
@@ -10,7 +10,7 @@ import {
   getAdminDashboardProjects,
   getAdminDashboardTimeline,
 } from "../api";
-import type { AdminDashboardOverviewQuery } from "../types";
+import type { AdminDashboardOverviewQuery, AdminDashboardTimelineQuery } from "../types";
 
 export function useAdminDashboardOverview(
   query: AdminDashboardOverviewQuery = {},
@@ -21,10 +21,11 @@ export function useAdminDashboardOverview(
   });
 }
 
-export function useAdminDashboardTimeline() {
+export function useAdminDashboardTimeline(query: AdminDashboardTimelineQuery = {}) {
   return useQuery({
-    queryFn: getAdminDashboardTimeline,
-    queryKey: queryKeys.dashboard.admin.timeline(),
+    placeholderData: keepPreviousData,
+    queryFn: () => getAdminDashboardTimeline(query),
+    queryKey: queryKeys.dashboard.admin.timeline(query),
   });
 }
 
@@ -57,7 +58,6 @@ export function useAdminDashboardExecutionStatus() {
 }
 
 export function useAdminDashboard() {
-  const timelineQuery = useAdminDashboardTimeline();
   const projectsQuery = useAdminDashboardProjects();
   const mentorsQuery = useAdminDashboardMentors();
   const groupsQuery = useAdminDashboardGroups();
@@ -68,6 +68,5 @@ export function useAdminDashboard() {
     groupsQuery,
     mentorsQuery,
     projectsQuery,
-    timelineQuery,
   };
 }

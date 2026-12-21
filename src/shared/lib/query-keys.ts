@@ -173,7 +173,8 @@ export const queryKeys = {
       [...queryKeys.dashboard.all, "student", "milestones", groupId] as const,
     admin: {
       all: ["dashboard", "admin"] as const,
-      timeline: () => [...queryKeys.dashboard.admin.all, "timeline"] as const,
+      timeline: (query: object = {}) =>
+        [...queryKeys.dashboard.admin.all, "timeline", query] as const,
       projects: () => [...queryKeys.dashboard.admin.all, "projects"] as const,
       mentors: () => [...queryKeys.dashboard.admin.all, "mentors"] as const,
       groups: () => [...queryKeys.dashboard.admin.all, "groups"] as const,

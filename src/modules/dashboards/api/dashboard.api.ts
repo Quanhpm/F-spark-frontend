@@ -1,5 +1,5 @@
 import { apiGet } from "@/shared/lib";
-import type { ApiResponse } from "@/shared/types";
+import type { ApiResponse, PageResponse } from "@/shared/types";
 
 import type {
   AdminDashboardOverviewDto,
@@ -9,6 +9,7 @@ import type {
   AdminDashboardMeetingDto,
   AdminDashboardMentorDto,
   AdminDashboardProjectDto,
+  AdminDashboardTimelineQuery,
   DashboardGroupProgressDto,
   DashboardMeetingDto,
   DashboardProjectDto,
@@ -48,9 +49,10 @@ export function getMentorDashboardMeetings() {
   );
 }
 
-export function getAdminDashboardTimeline() {
-  return apiGet<ApiResponse<AdminDashboardMeetingDto[]>>(
+export function getAdminDashboardTimeline(query: AdminDashboardTimelineQuery = {}) {
+  return apiGet<ApiResponse<PageResponse<AdminDashboardMeetingDto>>>(
     "/api/dashboard/admin/timeline",
+    { query },
   );
 }
 

@@ -205,6 +205,15 @@ export type InstructorMilestoneDashboardQuery = {
   groupId?: number;
 };
 
+/** UPCOMING: meetings from now on, soonest first. PAST: started meetings, most recent first. */
+export type AdminDashboardTimelineScope = "UPCOMING" | "PAST";
+
+export type AdminDashboardTimelineQuery = {
+  scope?: AdminDashboardTimelineScope;
+  page?: number;
+  size?: number;
+};
+
 export type AdminDashboardOverviewQuery = {
   term?: string;
   courseCode?: string;
