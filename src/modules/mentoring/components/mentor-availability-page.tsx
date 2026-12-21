@@ -55,8 +55,8 @@ import { AvailabilityDayTimeline } from "./availability-day-timeline";
 import { AvailabilityWeekTimeline } from "./availability-week-timeline";
 import { ConfirmDialog } from "./confirm-dialog";
 import { GoogleCalendarCard } from "./google-calendar-card";
+import { MeetingDetailsDialog } from "./meeting-details-dialog";
 import { MiniMonthCalendar } from "./mini-month-calendar";
-import { SelectedEventPanel } from "./selected-event-panel";
 import { SlotDetailsDialog } from "./slot-details-dialog";
 import { SlotFormModal } from "./slot-form-modal";
 
@@ -320,7 +320,7 @@ export function MentorAvailabilityPage() {
                   onSelectEvent={(event) => {
                     selectCalendarDate(new Date(event.startAt));
                     setSelectedEvent(event);
-                    setModal(event.kind === "SLOT" ? "details" : null);
+                    setModal("details");
                   }}
                   weekStart={weekStart}
                 />
@@ -330,7 +330,7 @@ export function MentorAvailabilityPage() {
                   events={filteredEvents}
                   onSelectEvent={(event) => {
                     setSelectedEvent(event);
-                    setModal(event.kind === "SLOT" ? "details" : null);
+                    setModal("details");
                   }}
                 />
               )}
@@ -342,10 +342,6 @@ export function MentorAvailabilityPage() {
                 onMoveMonth={moveMonth}
                 onSelectDate={selectCalendarDate}
                 selectedDateKey={selectedDateKey}
-              />
-              <SelectedEventPanel
-                event={selectedEvent}
-                onViewSlotDetails={() => setModal("details")}
               />
             </aside>
           </div>
@@ -365,6 +361,16 @@ export function MentorAvailabilityPage() {
           onDuplicate={() => setModal("duplicate")}
           onEdit={() => setModal("edit")}
           slot={selectedSlot}
+        />
+      )}
+
+      {modal === "details" && selectedEvent?.kind === "MEETING" && (
+        <MeetingDetailsDialog
+          meeting={selectedEvent.meeting}
+          onClose={() => {
+            setModal(null);
+            setSelectedEvent(null);
+          }}
         />
       )}
 

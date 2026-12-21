@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { MentorMeetingDto } from "../types";
 import type { PositionedCalendarEvent } from "./availability-calendar.types";
-import { SelectedEventPanel } from "./selected-event-panel";
+import { MeetingDetailsDialog } from "./meeting-details-dialog";
 import { TimelineEventCard } from "./timeline-day-canvas";
 
 vi.mock("@/modules/features", () => ({
@@ -75,17 +75,7 @@ describe("meeting owner identity", () => {
 
   it("shows the meeting mentor in the selected event details", () => {
     render(
-      <SelectedEventPanel
-        event={{
-          endAt: meeting.endAt,
-          id: `meeting-${meeting.id}`,
-          kind: "MEETING",
-          meeting,
-          startAt: meeting.startAt,
-          status: meeting.status,
-        }}
-        onViewSlotDetails={vi.fn()}
-      />,
+      <MeetingDetailsDialog meeting={meeting} onClose={vi.fn()} />,
     );
 
     expect(screen.getByText("Mentor Two · M002")).toBeInTheDocument();

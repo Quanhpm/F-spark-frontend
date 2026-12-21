@@ -18,7 +18,7 @@ export { GroupAttendanceSummary } from "./group-attendance-summary";
 export { AdminAttendancePage } from "./admin-attendance-page";
 export * from "./meeting-attendance.utils";
 export { MiniMonthCalendar } from "./mini-month-calendar";
-export { SelectedEventPanel } from "./selected-event-panel";
+export { MeetingDetailsDialog } from "./meeting-details-dialog";
 export { SlotDetailsDialog } from "./slot-details-dialog";
 export { SlotFormModal } from "./slot-form-modal";
 export { TimeGutter, TimelineDayCanvas, TimelineEventCard } from "./timeline-day-canvas";
