@@ -16,7 +16,7 @@ import {
   Select,
   TextInput,
 } from "@/shared/components";
-import { ApiError } from "@/shared/lib";
+import { ApiError, cn, stackedTable } from "@/shared/lib";
 
 import { useGradeModeration, useSaveGradeModeration, useSelectModeratedMilestone } from "../hooks";
 import type {
@@ -311,8 +311,8 @@ export function GradeModerationCard({ courseCode, term }: GradeModerationCardPro
               <EmptyState description="No groups with members in this course yet." title="No groups" />
             ) : (
               <div className="max-h-96 overflow-auto rounded-xl border border-border">
-                <table className="w-full min-w-[640px] border-collapse text-sm">
-                  <thead className="sticky top-0 bg-background">
+                <table className={cn(stackedTable.table, "min-[761px]:min-w-[640px]")}>
+                  <thead className={cn("sticky top-0 bg-background", stackedTable.head)}>
                     <tr className="border-b border-border text-left text-xs text-muted">
                       <th className="px-3 py-2 font-medium">Group</th>
                       <th className="px-3 py-2 font-medium">Instructor</th>
@@ -321,18 +321,25 @@ export function GradeModerationCard({ courseCode, term }: GradeModerationCardPro
                       <th className="px-3 py-2 text-right font-medium">After{previewing && " (preview)"}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className={stackedTable.body}>
                     {overview.groups.map((group) => (
-                      <tr className="border-b border-border last:border-0" key={group.groupId}>
-                        <td className="px-3 py-2 text-foreground">
+                      <tr className={cn("border-b border-border last:border-0", stackedTable.row, "max-[760px]:px-3")} key={group.groupId}>
+                        <td className={cn("px-3 py-2 text-foreground", stackedTable.titleCell, "max-[760px]:font-medium")}>
                           {group.groupNo} · {group.groupName}
                         </td>
-                        <td className="px-3 py-2 text-muted">{group.instructorLabel ?? "—"}</td>
-                        <td className="px-3 py-2 text-muted">{group.milestoneTitle ?? "—"}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-foreground">
+                        <td className={cn("px-3 py-2 text-muted", stackedTable.cell)} data-label="Instructor">
+                          {group.instructorLabel ?? "—"}
+                        </td>
+                        <td className={cn("px-3 py-2 text-muted", stackedTable.cell)} data-label="Milestone">
+                          {group.milestoneTitle ?? "—"}
+                        </td>
+                        <td className={cn("px-3 py-2 text-right tabular-nums text-foreground", stackedTable.cell)} data-label="Before">
                           {group.status === "GRADED" ? formatScore(group.scoreBefore) : "Not graded"}
                         </td>
-                        <td className="px-3 py-2 text-right font-bold tabular-nums text-foreground">
+                        <td
+                          className={cn("px-3 py-2 text-right font-bold tabular-nums text-foreground", stackedTable.cell)}
+                          data-label={previewing ? "After (preview)" : "After"}
+                        >
                           {formatScore(group.scoreAfter)}
                         </td>
                       </tr>

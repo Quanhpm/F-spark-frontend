@@ -13,3 +13,4 @@ export {
 export { cn } from "./classnames";
 export { getMinimumDateTimeLocal, toDateTimeLocalValue } from "./date-time";
 export { queryKeys } from "./query-keys";
+export { stackedTable } from "./stacked-table";

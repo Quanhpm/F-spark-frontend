@@ -17,7 +17,7 @@ import {
   PageHeader,
   Select,
 } from "@/shared/components";
-import { ApiError } from "@/shared/lib";
+import { ApiError, cn, stackedTable } from "@/shared/lib";
 
 import {
   useAssignFapClass,
@@ -50,12 +50,12 @@ const inputClassName =
 function PolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
   if (policy.courseCode.toUpperCase() !== FAP_CLASS_COURSE) {
     return (
-      <tr className="border-b border-border last:border-0">
-        <td className="py-2 pr-3 font-medium text-foreground">{policy.courseCode}</td>
-        <td className="py-2 pr-3 text-muted">{policy.groupCount}</td>
-        <td className="py-2 pr-3 text-muted">0%</td>
-        <td className="py-2 pr-3 text-muted">100%</td>
-        <td className="py-2 pr-3 text-xs text-muted" colSpan={2}>
+      <tr className={cn("border-b border-border last:border-0", stackedTable.row)}>
+        <td className={cn("py-2 pr-3 font-medium text-foreground", stackedTable.titleCell)}>{policy.courseCode}</td>
+        <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Groups">{policy.groupCount}</td>
+        <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Constructivism">0%</td>
+        <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Milestones up to">100%</td>
+        <td className={cn("py-2 pr-3 text-xs text-muted", stackedTable.cell)} colSpan={2} data-label="Status">
           No FAP classes; graded on milestones only
         </td>
       </tr>
@@ -81,10 +81,10 @@ function EditablePolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
   }
 
   return (
-    <tr className="border-b border-border last:border-0">
-      <td className="py-2 pr-3 font-medium text-foreground">{policy.courseCode}</td>
-      <td className="py-2 pr-3 text-muted">{policy.groupCount}</td>
-      <td className="py-2 pr-3">
+    <tr className={cn("border-b border-border last:border-0", stackedTable.row)}>
+      <td className={cn("py-2 pr-3 font-medium text-foreground", stackedTable.titleCell)}>{policy.courseCode}</td>
+      <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Groups">{policy.groupCount}</td>
+      <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="Constructivism">
         <div className="flex items-center gap-2">
           <input
             aria-label={`Constructivism share for ${policy.courseCode}`}
@@ -96,12 +96,14 @@ function EditablePolicyRow({ policy }: { policy: CourseGradePolicyDto }) {
           <span className="text-muted">%</span>
         </div>
       </td>
-      <td className="py-2 pr-3 text-muted">{valid ? `${100 - parsed}%` : "—"}</td>
-      <td className="py-2 pr-3 text-xs text-muted">
+      <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Milestones up to">
+        {valid ? `${100 - parsed}%` : "—"}
+      </td>
+      <td className={cn("py-2 pr-3 text-xs text-muted", stackedTable.cell)} data-label="Status">
         {policy.configured ? "Saved" : "Not set (0%)"}
         {policy.defaultAttendanceWeight !== null && ` · default ${policy.defaultAttendanceWeight}%`}
       </td>
-      <td className="py-2 text-right">
+      <td className={cn("py-2 text-right", stackedTable.titleCell)}>
         <Button
           disabled={!changed || updateMutation.isPending}
           icon={<Save size={15} />}
@@ -133,24 +135,26 @@ function AssignRow({ enrollment, term, courseCode }: { enrollment: FapEnrollment
   }
 
   return (
-    <tr className="border-b border-border align-top last:border-0">
-      <td className="py-2 pr-3">
+    <tr className={cn("border-b border-border align-top last:border-0", stackedTable.row)}>
+      <td className={cn("py-2 pr-3", stackedTable.titleCell)}>
         <span className="font-medium text-foreground">{enrollment.studentCode}</span>
         <span className="block text-xs text-muted">{enrollment.studentName}</span>
       </td>
-      <td className="py-2 pr-3 text-muted">{enrollment.groupName ?? "—"}</td>
-      <td className="py-2 pr-3">
-        <span className="block break-words text-xs text-muted">{enrollment.rawValue || "No value in the file"}</span>
-        {enrollment.issue ? (
-          <span className="text-xs text-red-700">{enrollment.issue}</span>
-        ) : (
-          <span className="text-xs text-green-800">
-            {enrollment.instructorCode}
-            {enrollment.source === "MANUAL" && " · set by admin"}
-          </span>
-        )}
+      <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Group">{enrollment.groupName ?? "—"}</td>
+      <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="From the file">
+        <div className="min-w-0">
+          <span className="block break-words text-xs text-muted">{enrollment.rawValue || "No value in the file"}</span>
+          {enrollment.issue ? (
+            <span className="text-xs text-red-700">{enrollment.issue}</span>
+          ) : (
+            <span className="text-xs text-green-800">
+              {enrollment.instructorCode}
+              {enrollment.source === "MANUAL" && " · set by admin"}
+            </span>
+          )}
+        </div>
       </td>
-      <td className="py-2 pr-3">
+      <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="FAP class">
         <input
           aria-label={`FAP class for ${enrollment.studentCode}`}
           className={`${inputClassName} w-32`}
@@ -159,7 +163,7 @@ function AssignRow({ enrollment, term, courseCode }: { enrollment: FapEnrollment
           value={classCode}
         />
       </td>
-      <td className="py-2 pr-3">
+      <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="Lecturer code">
         <input
           aria-label={`Lecturer code for ${enrollment.studentCode}`}
           className={`${inputClassName} w-32`}
@@ -168,7 +172,7 @@ function AssignRow({ enrollment, term, courseCode }: { enrollment: FapEnrollment
           value={instructorCode}
         />
       </td>
-      <td className="py-2 text-right">
+      <td className={cn("py-2 text-right", stackedTable.titleCell)}>
         <Button
           disabled={!classCode.trim() || !instructorCode.trim() || assignMutation.isPending}
           icon={<UserCheck size={15} />}
@@ -242,8 +246,8 @@ function FapClassesCard({ term, courseCode, termOpen }: { term: string; courseCo
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-sm">
-              <thead>
+            <table className={cn(stackedTable.table, "min-[761px]:min-w-[820px]")}>
+              <thead className={stackedTable.head}>
                 <tr className="border-b border-border text-left text-xs text-muted">
                   <th className="py-2 pr-3 font-medium">Student</th>
                   <th className="py-2 pr-3 font-medium">Group</th>
@@ -253,7 +257,7 @@ function FapClassesCard({ term, courseCode, termOpen }: { term: string; courseCo
                   <th className="py-2" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={stackedTable.body}>
                 {rows.map((row) => (
                   <AssignRow
                     courseCode={courseCode}
@@ -356,8 +360,8 @@ export function AdminGradingSetupPage() {
                 <EmptyState description={errorMessage(policiesQuery.error, "Unable to load courses.")} title="Unable to load courses" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] border-collapse text-sm">
-                    <thead>
+                  <table className={cn(stackedTable.table, "min-[761px]:min-w-[640px]")}>
+                    <thead className={stackedTable.head}>
                       <tr className="border-b border-border text-left text-xs text-muted">
                         <th className="py-2 pr-3 font-medium">Course</th>
                         <th className="py-2 pr-3 font-medium">Groups</th>
@@ -367,7 +371,7 @@ export function AdminGradingSetupPage() {
                         <th className="py-2" />
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className={stackedTable.body}>
                       {policies.map((policy) => (
                         <PolicyRow key={`${policy.term}-${policy.courseCode}-${policy.attendanceWeight}-${policy.configured}`} policy={policy} />
                       ))}

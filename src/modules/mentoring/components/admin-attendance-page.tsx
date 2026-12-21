@@ -17,8 +17,47 @@ import {
 import { ApiError } from "@/shared/lib";
 
 import { useAdminAttendanceSummaries } from "../hooks";
+import type { StudentAttendanceSummaryDto } from "../types";
 
 const PAGE_SIZE = 20;
+
+function AttendanceCard({ row }: { row: StudentAttendanceSummaryDto }) {
+  const counts = [
+    { label: "Present", value: row.presentCount },
+    { label: "Late", value: row.lateCount },
+    { label: "Absent", value: row.absentCount, alert: row.absentCount > 0 },
+    { label: "Excused", value: row.excusedCount },
+  ];
+
+  return (
+    <article className="grid gap-3 rounded-xl border border-border bg-surface p-4 min-[761px]:hidden">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="grid min-w-0 gap-0.5">
+          <strong className="break-words text-base text-foreground">{row.studentName}</strong>
+          <span className="text-xs text-muted">{row.studentCode} · {row.term}</span>
+        </div>
+        <span className="shrink-0 text-lg font-bold text-foreground tabular-nums">{row.attendanceRate}%</span>
+      </div>
+      <Link
+        className="break-words text-sm font-medium text-brand-primary hover:underline"
+        href={`/admin/meeting-evidence?groupId=${row.groupId}`}
+      >
+        {row.groupNo} · {row.groupName}
+      </Link>
+      <dl className="m-0 grid grid-cols-4 gap-2 border-t border-border pt-3 text-center">
+        {counts.map((count) => (
+          <div className="grid gap-0.5" key={count.label}>
+            <dt className="text-[11px] font-bold tracking-[0.04em] text-muted uppercase">{count.label}</dt>
+            <dd className={count.alert ? "m-0 font-semibold text-red-700 tabular-nums" : "m-0 text-foreground tabular-nums"}>
+              {count.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <span className="text-xs text-muted">{row.totalMeetings} meetings</span>
+    </article>
+  );
+}
 
 export function AdminAttendancePage() {
   const featuresQuery = useAdminFeatures();
@@ -107,7 +146,7 @@ export function AdminAttendancePage() {
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="w-full overflow-x-auto">
+          <div className="hidden w-full overflow-x-auto min-[761px]:block">
             <table className="w-full min-w-[860px] border-collapse text-left text-sm">
               <thead className="bg-background text-xs tracking-[0.04em] text-muted uppercase">
                 <tr>
@@ -150,6 +189,11 @@ export function AdminAttendancePage() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="grid gap-3 p-4 min-[761px]:hidden">
+            {rows.map((row) => (
+              <AttendanceCard key={`${row.groupId}-${row.studentCode}`} row={row} />
+            ))}
           </div>
         </Card>
       )}
