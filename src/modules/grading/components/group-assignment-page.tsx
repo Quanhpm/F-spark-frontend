@@ -1,0 +1,332 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, Search, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { useAvailableAcademicTerms } from "@/modules/feedback";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  Select,
+  TextInput,
+} from "@/shared/components";
+import { ApiError, cn, stackedTable } from "@/shared/lib";
+
+import { useGroupQuotas, useHeadGroups, useHeadedCourses } from "../hooks";
+import type { CourseHeadScope, HeadGroupDto, HeadGroupFilter, InstructorGroupLoad } from "../types";
+import { GroupQuotaCard } from "./group-quota-card";
+import { HeadGroupDialog } from "./head-group-dialog";
+
+const PAGE_SIZE = 20;
+const GROUPS_ID = "head-groups";
+const headCellClassName = "py-2 pr-3 font-medium";
+
+function errorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
+
+/** The members' FAP lecturers with how many members each teaches, most first: "ThanhNTL2 ×3, AnTC4 ×2". */
+export function summarizeLecturers(group: HeadGroupDto) {
+  const counts = new Map<string, number>();
+  for (const member of group.members) {
+    const code = member.fapLecturerCode ?? "Unknown";
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([code, count]) => `${code}\u00a0×${count}`)
+    .join(", ");
+}
+
+/** The head of subject limits the groups per instructor and assigns the groups of an open term. */
+export function GroupAssignmentPage() {
+  const coursesQuery = useHeadedCourses();
+  const termsQuery = useAvailableAcademicTerms();
+  const courses = coursesQuery.data?.data ?? [];
+  const terms = (termsQuery.data?.data ?? []).map((item) => item.code);
+  const [courseChoice, setCourseChoice] = useState<string | null>(null);
+  const [termChoice, setTermChoice] = useState<string | null>(null);
+  const courseCode = courseChoice && courses.includes(courseChoice) ? courseChoice : courses[0] ?? "";
+  const term = termChoice && terms.includes(termChoice) ? termChoice : terms[0] ?? "";
+
+  if (coursesQuery.isLoading || termsQuery.isLoading) {
+    return <LoadingState title="Loading your courses" />;
+  }
+  if (courses.length === 0) {
+    return (
+      <EmptyState
+        description="Only the head of subject of a course can see this page. Ask the administrator if you should be one."
+        title="You are not the head of a subject"
+      />
+    );
+  }
+
+  return (
+    <div className="grid min-w-0 gap-6">
+      <PageHeader
+        actions={
+          <>
+            {courses.length > 1 && (
+              <Select
+                fieldClassName="w-36"
+                id="assignment-course"
+                label="Course"
+                onChange={(event) => setCourseChoice(event.target.value)}
+                value={courseCode}
+              >
+                {courses.map((course) => <option key={course} value={course}>{course}</option>)}
+              </Select>
+            )}
+            {terms.length > 1 && (
+              <Select
+                fieldClassName="w-36"
+                id="assignment-term"
+                label="Term"
+                onChange={(event) => setTermChoice(event.target.value)}
+                value={term}
+              >
+                {terms.map((item) => <option key={item} value={item}>{item}</option>)}
+              </Select>
+            )}
+          </>
+        }
+        description="Limit how many groups each instructor takes, and assign or reassign any group of your course during the term."
+        eyebrow={`Head of subject · ${courseCode}${term ? ` · ${term}` : ""}`}
+        title="Group assignment"
+      />
+      {term ? (
+        <GroupAssignmentWorkspace courseCode={courseCode} key={`${term}-${courseCode}`} term={term} />
+      ) : (
+        <EmptyState
+          description="Groups can be assigned while an academic term is open."
+          title="No open academic term"
+        />
+      )}
+    </div>
+  );
+}
+
+function GroupAssignmentWorkspace(scope: CourseHeadScope) {
+  const [filter, setFilter] = useState<HeadGroupFilter>("ALL");
+  const [instructor, setInstructor] = useState<InstructorGroupLoad | null>(null);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [openGroup, setOpenGroup] = useState<HeadGroupDto | null>(null);
+  const quotasQuery = useGroupQuotas(scope);
+  const groupsQuery = useHeadGroups({
+    ...scope,
+    filter,
+    instructorId: instructor?.instructorId,
+    page,
+    search: debouncedSearch || undefined,
+    size: PAGE_SIZE,
+  });
+  const quotas = quotasQuery.data?.data;
+  const result = groupsQuery.data?.data;
+  const groups = result?.content ?? [];
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
+
+  // Assigning the last group of the last page leaves an empty page behind.
+  const lastPage = Math.max(0, (result?.totalPages ?? 1) - 1);
+  if (result && !groupsQuery.isPlaceholderData && page > lastPage) {
+    setPage(lastPage);
+  }
+
+  const filters: Array<{ label: string; value: HeadGroupFilter }> = [
+    { label: "All", value: "ALL" },
+    { label: quotas ? `No instructor (${quotas.unassignedGroups})` : "No instructor", value: "UNASSIGNED" },
+    { label: "Over quota", value: "OVER_QUOTA" },
+  ];
+
+  function chooseFilter(value: HeadGroupFilter) {
+    setFilter(value);
+    setInstructor(null);
+    setPage(0);
+  }
+
+  function showGroupsOf(load: InstructorGroupLoad) {
+    setFilter("ALL");
+    setInstructor(load);
+    setPage(0);
+    document.getElementById(GROUPS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  return (
+    <>
+      {quotasQuery.isLoading ? (
+        <LoadingState title="Loading instructors" />
+      ) : quotas ? (
+        <GroupQuotaCard onShowGroups={showGroupsOf} quotas={quotas} />
+      ) : (
+        <EmptyState description={errorMessage(quotasQuery.error)} title="Unable to load the quotas" />
+      )}
+
+      <Card className="scroll-mt-4" id={GROUPS_ID}>
+        <CardHeader
+          description="Open a group to see its members with their FAP lecturers and to choose its instructor."
+          title="Groups"
+        />
+        <CardContent className="grid gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <TextInput
+              aria-label="Search groups"
+              fieldClassName="min-w-[200px] flex-1"
+              icon={<Search size={16} />}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Group, project, student, FAP class or lecturer..."
+              shellClassName="h-10!"
+              value={search}
+            />
+            <div aria-label="Filter groups" className="flex flex-wrap gap-1" role="group">
+              {filters.map((option) => (
+                <Button
+                  aria-pressed={filter === option.value && !instructor}
+                  key={option.value}
+                  onClick={() => chooseFilter(option.value)}
+                  size="sm"
+                  variant={filter === option.value && !instructor ? "primary" : "secondary"}
+                >
+                  {option.label}
+                </Button>
+              ))}
+              {instructor && (
+                <Button
+                  aria-label={`Stop showing only groups of ${instructor.instructorCode}`}
+                  icon={<X size={14} />}
+                  onClick={() => chooseFilter("ALL")}
+                  size="sm"
+                >
+                  {instructor.instructorCode}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {groupsQuery.isLoading ? (
+            <LoadingState className="min-h-48" title="Loading groups" />
+          ) : groupsQuery.isError ? (
+            <EmptyState description={errorMessage(groupsQuery.error)} title="Unable to load the groups" />
+          ) : groups.length === 0 ? (
+            <EmptyState
+              description={
+                filter === "UNASSIGNED" && !debouncedSearch
+                  ? "Every group has an instructor."
+                  : filter === "OVER_QUOTA" && !debouncedSearch
+                    ? "No instructor supervises more groups than their quota."
+                    : "Try another search or filter."
+              }
+              icon={<Users size={22} />}
+              title="No groups here"
+            />
+          ) : (
+            <GroupTable groups={groups} onOpen={setOpenGroup} />
+          )}
+
+          {result && result.totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-muted">
+                Page {result.number + 1} of {result.totalPages} · {result.totalElements} groups
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  disabled={!result.hasPrevious || groupsQuery.isFetching}
+                  icon={<ChevronLeft size={16} />}
+                  onClick={() => setPage((value) => Math.max(0, value - 1))}
+                  size="sm"
+                  variant="secondary"
+                >
+                  Previous
+                </Button>
+                <Button
+                  disabled={!result.hasNext || groupsQuery.isFetching}
+                  icon={<ChevronRight size={16} />}
+                  onClick={() => setPage((value) => value + 1)}
+                  size="sm"
+                  variant="secondary"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {openGroup && (
+        <HeadGroupDialog
+          group={openGroup}
+          instructors={quotas?.instructors ?? []}
+          key={openGroup.id}
+          onClose={() => setOpenGroup(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group: HeadGroupDto) => void }) {
+  return (
+    <table className={stackedTable.table}>
+      <thead className={stackedTable.head}>
+        <tr className="border-b border-border text-left text-xs text-muted">
+          <th className={headCellClassName}>Group</th>
+          <th className={headCellClassName}>Members</th>
+          <th className={headCellClassName}>FAP lecturers</th>
+          <th className={headCellClassName}>Instructor</th>
+          <th className="py-2"><span className="sr-only">Action</span></th>
+        </tr>
+      </thead>
+      <tbody className={stackedTable.body}>
+        {groups.map((group) => (
+          <tr className={cn("border-b border-border last:border-0", stackedTable.row)} key={group.id}>
+            <td className={cn("py-2.5 pr-3", stackedTable.titleCell)}>
+              <span className="font-medium break-words text-foreground">{group.groupNo}. {group.name}</span>
+              {group.projectName && group.projectName !== group.name && (
+                <span className="block text-xs break-words text-muted">{group.projectName}</span>
+              )}
+            </td>
+            <td className={cn("py-2.5 pr-3 text-muted", stackedTable.cell)} data-label="Members">{group.members.length}</td>
+            <td className={cn("py-2.5 pr-3 text-foreground", stackedTable.cell)} data-label="FAP lecturers">
+              <span className="min-w-0 break-words">{summarizeLecturers(group)}</span>
+            </td>
+            <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Instructor">
+              <span className="flex min-w-0 flex-wrap items-center gap-2 max-[760px]:justify-end">
+                {group.instructorId === null ? (
+                  <Badge size="sm" tone="warning">Not assigned</Badge>
+                ) : (
+                  <span className="text-foreground">{group.instructorCode}</span>
+                )}
+                {group.overQuota && <Badge size="sm" tone="danger">Over quota</Badge>}
+              </span>
+            </td>
+            <td className={cn("py-2.5 text-right", stackedTable.titleCell)}>
+              <Button
+                aria-label={`${group.instructorId === null ? "Assign" : "Reassign"} ${group.name}`}
+                className="max-[760px]:w-full"
+                onClick={() => onOpen(group)}
+                size="sm"
+                variant={group.instructorId === null ? "primary" : "secondary"}
+              >
+                {group.instructorId === null ? "Assign" : "Reassign"}
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

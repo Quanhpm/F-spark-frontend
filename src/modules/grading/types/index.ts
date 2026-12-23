@@ -253,3 +253,93 @@ export type CourseHeadScope = {
   term: string;
   courseCode: string;
 };
+
+/** An instructor of a course: the FAP classes they teach and their groups against the quota. */
+export type InstructorGroupLoad = {
+  instructorId: number;
+  instructorCode: string | null;
+  fullName: string | null;
+  active: boolean;
+  fapClasses: string[];
+  currentGroups: number;
+  /** Quota by the course's formula; null while no FAP class is stored. */
+  suggestedGroups: number | null;
+  /** The saved quota; null when the course has no quotas. */
+  maxGroups: number | null;
+};
+
+export type CourseGroupQuotasDto = {
+  term: string;
+  courseCode: string;
+  /** Whether quotas are saved; without any, instructors claim groups freely. */
+  limited: boolean;
+  totalGroups: number;
+  unassignedGroups: number;
+  totalClasses: number;
+  /** FAP classes whose lecturer code matches no instructor. */
+  unmatchedClasses: string[];
+  instructors: InstructorGroupLoad[];
+};
+
+/** Replaces every quota of the term and course; an empty list removes the limit. */
+export type SaveGroupQuotasRequest = CourseHeadScope & {
+  quotas: Array<{ instructorId: number; maxGroups: number }>;
+};
+
+export type HeadGroupFilter = "ALL" | "UNASSIGNED" | "OVER_QUOTA";
+
+export type HeadGroupQuery = CourseHeadScope & {
+  filter?: HeadGroupFilter;
+  instructorId?: number;
+  search?: string;
+  page?: number;
+  size?: number;
+};
+
+export type HeadGroupMemberDto = {
+  studentId: number;
+  studentCode: string;
+  fullName: string;
+  email: string | null;
+  major: string | null;
+  role: "LEADER" | "MEMBER" | null;
+  fapClass: string | null;
+  /** The lecturer's instructor code, or the code as written in the file when it matches nobody. */
+  fapLecturerCode: string | null;
+  fapLecturerName: string | null;
+  fapLecturerId: number | null;
+};
+
+export type HeadGroupDto = {
+  id: number;
+  term: string;
+  courseCode: string;
+  groupNo: string;
+  name: string;
+  projectName: string | null;
+  ideaDescription: string | null;
+  researchDomain: string | null;
+  mentorNames: string[];
+  instructorId: number | null;
+  instructorCode: string | null;
+  instructorName: string | null;
+  overQuota: boolean;
+  members: HeadGroupMemberDto[];
+};
+
+export type MilestoneWorkDto = {
+  title: string;
+  graded: boolean;
+  /** Why the work stays behind; null for work that moves along. */
+  reason: "NO_MATCHING_MILESTONE" | "DIFFERENT_MAX_SCORE" | "ALREADY_HAS_WORK" | null;
+};
+
+/** What giving a group to an instructor would do. */
+export type InstructorAssignmentPreviewDto = {
+  instructorId: number;
+  currentGroups: number;
+  maxGroups: number | null;
+  overQuota: boolean;
+  movedWork: MilestoneWorkDto[];
+  keptWork: MilestoneWorkDto[];
+};

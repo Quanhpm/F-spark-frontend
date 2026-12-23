@@ -56,6 +56,7 @@ const mocks = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
   groups: [] as InstructorGroupBoardItemDto[],
   hasNextPage: false,
+  maxGroups: null as number | null,
   observerCallbacks: [] as Array<(entries: Array<{ isIntersecting: boolean }>) => void>,
   refetch: vi.fn(),
 }));
@@ -91,8 +92,8 @@ vi.mock("../../hooks", () => ({
           {
             data: {
               courses: [
-                { availableGroups: 1, courseCode: "EXE101", myGroups: 1, otherGroups: 1, totalGroups: 3 },
-                { availableGroups: 0, courseCode: "EXE201", myGroups: 0, otherGroups: 0, totalGroups: 0 },
+                { availableGroups: 1, courseCode: "EXE101", maxGroups: mocks.maxGroups, myGroups: 1, otherGroups: 1, totalGroups: 3 },
+                { availableGroups: 0, courseCode: "EXE201", maxGroups: null, myGroups: 0, otherGroups: 0, totalGroups: 0 },
               ],
               groups: {
                 content: mocks.groups,
@@ -147,6 +148,7 @@ const lastQuery = () => mocks.boardQueries.at(-1);
 
 describe("InstructorGroupsPage", () => {
   beforeEach(() => {
+    mocks.maxGroups = null;
     mocks.boardQueries.length = 0;
     mocks.observerCallbacks.length = 0;
     mocks.claim.mockReset();
@@ -252,8 +254,22 @@ describe("InstructorGroupsPage", () => {
     await waitFor(() => expect(mocks.claim).toHaveBeenCalledWith(1));
   });
 
-  it("explains when another instructor claimed the group first", async () => {
-    mocks.claim.mockRejectedValue(new ApiError("Conflict", 409));
+  it("shows the quota and stops claims once it is reached", () => {
+    mocks.maxGroups = 2;
+    const { unmount } = render(<InstructorGroupsPage />);
+    expect(screen.getByText("EXE101 1/2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Claim this group" })).toBeInTheDocument();
+    unmount();
+
+    mocks.maxGroups = 1;
+    render(<InstructorGroupsPage />);
+    expect(screen.getByText("EXE101 1/1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Claim this group" })).not.toBeInTheDocument();
+    expect(screen.getByText(/You have reached your quota of EXE101 groups/)).toBeInTheDocument();
+  });
+
+  it("explains why the server refused a claim", async () => {
+    mocks.claim.mockRejectedValue(new ApiError("Group has already been claimed by another instructor", 409));
     mocks.refetch.mockResolvedValue({});
     render(<InstructorGroupsPage />);
 
@@ -262,7 +278,7 @@ describe("InstructorGroupsPage", () => {
 
     expect(
       await screen.findByText(
-        "This group was just claimed by another instructor. The board has been refreshed.",
+        "Group has already been claimed by another instructor. The board has been refreshed.",
       ),
     ).toBeInTheDocument();
     expect(mocks.refetch).toHaveBeenCalled();

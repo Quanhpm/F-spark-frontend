@@ -154,6 +154,11 @@ export const queryKeys = {
     headedCourses: () => [...queryKeys.grading.all, "headed-courses"] as const,
     headProgress: (term: string, courseCode: string) =>
       [...queryKeys.grading.all, "head-progress", term, courseCode] as const,
+    headQuotas: (term: string, courseCode: string) =>
+      [...queryKeys.grading.all, "head-quotas", term, courseCode] as const,
+    headGroups: (query: object) => [...queryKeys.grading.all, "head-groups", query] as const,
+    headAssignmentPreview: (groupId: number, instructorId: number | null) =>
+      [...queryKeys.grading.all, "head-groups", groupId, "preview", instructorId] as const,
     milestoneContributions: (groupId: number, milestoneId: number) =>
       [...queryKeys.grading.all, "groups", groupId, "milestones", milestoneId, "contributions"] as const,
   },

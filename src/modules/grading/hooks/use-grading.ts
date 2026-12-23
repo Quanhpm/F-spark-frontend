@@ -2,9 +2,11 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { queryKeys } from "@/shared/lib";
 import {
   assignCourseHead,
+  assignInstructorAsHead,
   exportCourseGrades,
   exportGrades,
   getCourseHeads,
+  getGroupQuotas,
   getHeadedCourses,
   getHeadGradingProgress,
   getGradeModeration,
@@ -12,17 +14,23 @@ import {
   getGroupGradeMatrix,
   gradeGroup,
   listArchivedGradeTerms,
+  listHeadGroups,
+  previewGroupInstructor,
   reopenContributions,
   updateContributions,
   respondToContributions,
   saveGradeModeration,
+  saveGroupQuotas,
   selectModeratedMilestone,
+  unassignInstructorAsHead,
 } from "../api";
 import type {
   CourseHeadScope,
   ExportGradesQuery,
   GradeModerationScope,
   GradeModerationSetting,
+  HeadGroupQuery,
+  SaveGroupQuotasRequest,
   UpsertMilestoneContributionsRequest,
   UpsertMilestoneGroupGradeRequest,
   UpsertContributionAgreementRequest,
@@ -207,5 +215,81 @@ export function useExportCourseGrades() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     },
+  });
+}
+
+export function useGroupQuotas(scope: CourseHeadScope) {
+  return useQuery({
+    queryFn: () => getGroupQuotas(scope),
+    queryKey: queryKeys.grading.headQuotas(scope.term, scope.courseCode),
+    retry: false,
+  });
+}
+
+export function useSaveGroupQuotas() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SaveGroupQuotasRequest) => saveGroupQuotas(payload),
+    onSuccess: (response, { courseCode, term }) => {
+      queryClient.setQueryData(queryKeys.grading.headQuotas(term, courseCode), response);
+      // Over-quota marks of the group list, and the head's own claim limit on the group board.
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.grading.all, "head-groups"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.groups.all });
+    },
+  });
+}
+
+export function useHeadGroups(query: HeadGroupQuery) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryFn: () => listHeadGroups(query),
+    queryKey: queryKeys.grading.headGroups(query),
+    retry: false,
+  });
+}
+
+/** Asked each time an instructor is chosen: groups and grades may have changed since. */
+export function useGroupInstructorPreview(groupId: number, instructorId: number | null) {
+  return useQuery({
+    enabled: instructorId !== null,
+    gcTime: 0,
+    queryFn: () => previewGroupInstructor(groupId, instructorId!),
+    queryKey: queryKeys.grading.headAssignmentPreview(groupId, instructorId),
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+function useInvalidateGroupInstructor() {
+  const queryClient = useQueryClient();
+  return () => {
+    for (const queryKey of [
+      queryKeys.grading.all,
+      queryKeys.groups.all,
+      queryKeys.dashboard.all,
+      queryKeys.milestones.all,
+    ]) {
+      queryClient.invalidateQueries({ queryKey });
+    }
+  };
+}
+
+export function useAssignInstructorAsHead() {
+  const invalidate = useInvalidateGroupInstructor();
+  return useMutation({
+    mutationFn: ({ allowOverQuota, groupId, instructorId }: {
+      allowOverQuota: boolean;
+      groupId: number;
+      instructorId: number;
+    }) => assignInstructorAsHead(groupId, instructorId, allowOverQuota),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUnassignInstructorAsHead() {
+  const invalidate = useInvalidateGroupInstructor();
+  return useMutation({
+    mutationFn: (groupId: number) => unassignInstructorAsHead(groupId),
+    onSuccess: invalidate,
   });
 }

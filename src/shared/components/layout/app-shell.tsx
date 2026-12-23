@@ -13,6 +13,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Crown,
+  UserCog,
   Database,
   DoorOpen,
   LayoutDashboard,
@@ -193,12 +194,19 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
 };
 
-/** Only a head of subject sees it, right after Grading. */
-const COURSE_OVERVIEW_ITEM: NavItem = {
-  href: "/instructor/course-overview",
-  icon: Crown,
-  label: "Course overview",
-};
+/** Only a head of subject sees these, right after Grading. */
+const COURSE_HEAD_ITEMS: NavItem[] = [
+  {
+    href: "/instructor/course-overview",
+    icon: Crown,
+    label: "Course overview",
+  },
+  {
+    href: "/instructor/group-assignment",
+    icon: UserCog,
+    label: "Group assignment",
+  },
+];
 
 function isNavItemActive(item: NavItem, pathname: string) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -271,7 +279,7 @@ function WorkspaceNavigation({
       >
         {NAV_ITEMS[role].flatMap((item) =>
           isCourseHead && item.href === "/instructor/grading"
-            ? [renderLink(item), renderLink(COURSE_OVERVIEW_ITEM)]
+            ? [item, ...COURSE_HEAD_ITEMS].map((entry) => renderLink(entry))
             : [renderLink(item)],
         )}
       </nav>

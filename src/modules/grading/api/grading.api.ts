@@ -1,5 +1,5 @@
-import { apiDownload, apiGet, apiPost, apiPut } from "@/shared/lib";
-import type { ApiResponse } from "@/shared/types";
+import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from "@/shared/lib";
+import type { ApiResponse, PageResponse } from "@/shared/types";
 import type {
   ExportGradesQuery,
   GroupGradeMatrixDto,
@@ -15,6 +15,11 @@ import type {
   GradingProgressDto,
   CourseHeadDto,
   CourseHeadScope,
+  CourseGroupQuotasDto,
+  HeadGroupDto,
+  HeadGroupQuery,
+  InstructorAssignmentPreviewDto,
+  SaveGroupQuotasRequest,
 } from "../types";
 
 export function gradeGroup(
@@ -112,4 +117,35 @@ export function getHeadGradingProgress(scope: CourseHeadScope) {
 
 export function exportCourseGrades(scope: CourseHeadScope) {
   return apiDownload("/api/instructor/head/grades/export.xlsx", { query: scope });
+}
+
+export function getGroupQuotas(scope: CourseHeadScope) {
+  return apiGet<ApiResponse<CourseGroupQuotasDto>>("/api/instructor/head/quotas", { query: scope });
+}
+
+export function saveGroupQuotas(payload: SaveGroupQuotasRequest) {
+  return apiPut<ApiResponse<CourseGroupQuotasDto>>("/api/instructor/head/quotas", payload);
+}
+
+export function listHeadGroups(query: HeadGroupQuery) {
+  return apiGet<ApiResponse<PageResponse<HeadGroupDto>>>("/api/instructor/head/groups", { query });
+}
+
+export function previewGroupInstructor(groupId: number, instructorId: number) {
+  return apiGet<ApiResponse<InstructorAssignmentPreviewDto>>(
+    `/api/instructor/head/groups/${groupId}/instructor-preview`,
+    { query: { instructorId } },
+  );
+}
+
+/** Rejected with 409 when the instructor is at their quota, unless allowOverQuota is true. */
+export function assignInstructorAsHead(groupId: number, instructorId: number, allowOverQuota: boolean) {
+  return apiPut<ApiResponse<HeadGroupDto>>(
+    `/api/instructor/head/groups/${groupId}/instructor`,
+    { allowOverQuota, instructorId },
+  );
+}
+
+export function unassignInstructorAsHead(groupId: number) {
+  return apiDelete<ApiResponse<HeadGroupDto>>(`/api/instructor/head/groups/${groupId}/instructor`);
 }

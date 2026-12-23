@@ -1,0 +1,259 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { CourseGroupQuotasDto, HeadGroupDto, HeadGroupQuery, InstructorAssignmentPreviewDto } from "../types";
+import { GroupAssignmentPage } from "./group-assignment-page";
+
+const mocks = vi.hoisted(() => ({
+  assign: vi.fn(),
+  courses: ["EXE101"] as string[],
+  groupQueries: [] as HeadGroupQuery[],
+  groups: [] as HeadGroupDto[],
+  preview: null as InstructorAssignmentPreviewDto | null,
+  quotas: null as CourseGroupQuotasDto | null,
+  save: vi.fn(),
+  totalPages: 1,
+  unassign: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+
+vi.mock("@/modules/feedback", () => ({
+  useAvailableAcademicTerms: () => ({ data: { data: [{ code: "FA26" }] }, isLoading: false }),
+}));
+
+vi.mock("../hooks", () => ({
+  useAssignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.assign }),
+  useGroupInstructorPreview: (_groupId: number, instructorId: number | null) => ({
+    data: instructorId === null ? undefined : { data: mocks.preview },
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useGroupQuotas: () => ({ data: { data: mocks.quotas }, isLoading: false }),
+  useHeadGroups: (query: HeadGroupQuery) => {
+    mocks.groupQueries.push(query);
+    return {
+      data: {
+        data: {
+          content: mocks.groups,
+          hasNext: (query.page ?? 0) + 1 < mocks.totalPages,
+          hasPrevious: (query.page ?? 0) > 0,
+          number: query.page ?? 0,
+          totalElements: mocks.groups.length,
+          totalPages: mocks.totalPages,
+        },
+      },
+      isError: false,
+      isFetching: false,
+      isLoading: false,
+      isPlaceholderData: false,
+    };
+  },
+  useHeadedCourses: () => ({ data: { data: mocks.courses }, isLoading: false }),
+  useSaveGroupQuotas: () => ({ isPending: false, mutateAsync: mocks.save }),
+  useUnassignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.unassign }),
+}));
+
+function load(instructorId: number, code: string, overrides = {}) {
+  return {
+    active: true,
+    currentGroups: 0,
+    fapClasses: [] as string[],
+    fullName: `Name ${code}`,
+    instructorCode: code,
+    instructorId,
+    maxGroups: null as number | null,
+    suggestedGroups: 0 as number | null,
+    ...overrides,
+  };
+}
+
+function member(studentId: number, overrides = {}) {
+  return {
+    email: null,
+    fapClass: null,
+    fapLecturerCode: null,
+    fapLecturerId: null,
+    fapLecturerName: null,
+    fullName: `Student ${studentId}`,
+    major: null,
+    role: "MEMBER" as const,
+    studentCode: `SE${studentId}`,
+    studentId,
+    ...overrides,
+  };
+}
+
+const lastQuery = () => mocks.groupQueries[mocks.groupQueries.length - 1];
+
+describe("GroupAssignmentPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Element.prototype.scrollIntoView = vi.fn();
+    mocks.assign.mockResolvedValue({});
+    mocks.save.mockResolvedValue({});
+    mocks.unassign.mockResolvedValue({});
+    mocks.courses = ["EXE101"];
+    mocks.groupQueries = [];
+    mocks.totalPages = 1;
+    mocks.preview = { currentGroups: 1, instructorId: 1, keptWork: [], maxGroups: 23, movedWork: [], overQuota: false };
+    mocks.quotas = {
+      courseCode: "EXE101",
+      instructors: [
+        load(1, "ThanhNTL2", { currentGroups: 22, fapClasses: ["SE1905", "SE1906"], suggestedGroups: 23 }),
+        load(2, "AnTC4", { currentGroups: 16, fapClasses: ["GD1901"], suggestedGroups: 14 }),
+        load(3, "HoangPG"),
+      ],
+      limited: false,
+      term: "FA26",
+      totalClasses: 20,
+      totalGroups: 40,
+      unassignedGroups: 2,
+      unmatchedClasses: ["SE1999"],
+    };
+    mocks.groups = [
+      {
+        courseCode: "EXE101",
+        groupNo: "7",
+        id: 70,
+        ideaDescription: null,
+        instructorCode: null,
+        instructorId: null,
+        instructorName: null,
+        members: [
+          member(1, { fapClass: "GD1901", fapLecturerCode: "AnTC4", fapLecturerId: 2, fapLecturerName: "Name AnTC4" }),
+          member(2, { fapClass: "GD1901", fapLecturerCode: "AnTC4", fapLecturerId: 2 }),
+          member(3, { fapClass: "SE1999", fapLecturerCode: "Ghost" }),
+          member(4),
+        ],
+        mentorNames: [],
+        name: "Open Team",
+        overQuota: false,
+        projectName: null,
+        researchDomain: null,
+        term: "FA26",
+      },
+    ];
+  });
+
+  it("is only for the head of a subject", () => {
+    mocks.courses = [];
+    render(<GroupAssignmentPage />);
+    expect(screen.getByText("You are not the head of a subject")).toBeInTheDocument();
+  });
+
+  it("fills in the suggested quotas and saves the edited ones", async () => {
+    render(<GroupAssignmentPage />);
+    expect(screen.getByText(/No instructor matches the lecturer of SE1999/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save quotas" })).toBeDisabled();
+    // Nothing to do with the course yet.
+    expect(screen.queryByLabelText("Quota of HoangPG")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use suggested quotas" }));
+    expect(screen.getByLabelText("Quota of ThanhNTL2")).toHaveValue("23");
+    expect(screen.getByText("These quotas leave 3 of the 40 groups without room.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Quota of AnTC4"), { target: { value: "x" } });
+    expect(screen.getByRole("button", { name: "Save quotas" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Quota of AnTC4"), { target: { value: "17" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save quotas" }));
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({
+      courseCode: "EXE101",
+      quotas: [
+        { instructorId: 1, maxGroups: 23 },
+        { instructorId: 2, maxGroups: 17 },
+        { instructorId: 3, maxGroups: 0 },
+      ],
+      term: "FA26",
+    }));
+  });
+
+  it("marks instructors over their quota and lists their groups", () => {
+    mocks.quotas = { ...mocks.quotas!, limited: true };
+    mocks.quotas.instructors[1].maxGroups = 14;
+    render(<GroupAssignmentPage />);
+
+    expect(screen.getByText("2 over quota")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show the 16 groups of AnTC4" }));
+    expect(lastQuery()).toMatchObject({ filter: "ALL", instructorId: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Stop showing only groups of AnTC4" }));
+    expect(lastQuery().instructorId).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "No instructor (2)" }));
+    expect(lastQuery()).toMatchObject({ filter: "UNASSIGNED", page: 0 });
+  });
+
+  it("shows every member's FAP lecturer and offers those lecturers first", async () => {
+    render(<GroupAssignmentPage />);
+    expect(screen.getByText("AnTC4 ×2, Ghost ×1, Unknown ×1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByText("FAP class GD1901")).toHaveLength(2);
+    expect(within(dialog).getByText("No matching instructor")).toBeInTheDocument();
+    expect(within(dialog).getByText("No FAP class")).toBeInTheDocument();
+    const lecturers = within(dialog).getByRole("group", { name: "FAP lecturers of the members" });
+    expect(within(lecturers).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "AnTC4 · Name AnTC4 (16 groups)",
+    ]);
+
+    expect(within(dialog).getByRole("button", { name: "Assign group" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Assign to"), { target: { value: "2" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Assign group" }));
+    await waitFor(() =>
+      expect(mocks.assign).toHaveBeenCalledWith({ allowOverQuota: false, groupId: 70, instructorId: 2 }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("asks to confirm going over the quota and tells which grades move", async () => {
+    mocks.groups[0] = {
+      ...mocks.groups[0],
+      instructorCode: "ThanhNTL2",
+      instructorId: 1,
+      instructorName: "Name ThanhNTL2",
+    };
+    mocks.preview = {
+      currentGroups: 14,
+      instructorId: 2,
+      keptWork: [{ graded: true, reason: "NO_MATCHING_MILESTONE", title: "Pitch" }],
+      maxGroups: 14,
+      movedWork: [{ graded: true, reason: null, title: "Checkpoint 1" }],
+      overQuota: true,
+    };
+    render(<GroupAssignmentPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reassign Open Team" }));
+    fireEvent.change(screen.getByLabelText("Reassign to"), { target: { value: "2" } });
+    expect(screen.getByText("Checkpoint 1 (graded)")).toBeInTheDocument();
+    expect(
+      screen.getByText("Pitch (graded): the new instructor has no milestone with this title"),
+    ).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "Reassign group" });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(mocks.assign).toHaveBeenCalledWith({ allowOverQuota: true, groupId: 70, instructorId: 2 }),
+    );
+  });
+
+  it("takes a group back after confirmation", async () => {
+    mocks.groups[0] = { ...mocks.groups[0], instructorCode: "ThanhNTL2", instructorId: 1 };
+    render(<GroupAssignmentPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reassign Open Team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take back" }));
+    expect(mocks.unassign).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take back" }));
+    await waitFor(() => expect(mocks.unassign).toHaveBeenCalledWith(70));
+  });
+
+  it("pages through the groups", () => {
+    mocks.totalPages = 3;
+    render(<GroupAssignmentPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(lastQuery().page).toBe(1);
+    expect(screen.getByText(/Page 2 of 3/)).toBeInTheDocument();
+  });
+});

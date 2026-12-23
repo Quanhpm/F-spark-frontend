@@ -13,6 +13,8 @@ import { AssignmentBadges, getGroupLeaderName } from "./instructor-group-row";
 type GroupActionProps = {
   group: InstructorGroupBoardItemDto;
   isClaiming: boolean;
+  /** Whether the instructor already supervises as many groups of this course as their quota allows. */
+  isQuotaReached: (group: InstructorGroupBoardItemDto) => boolean;
   onClaim: (group: InstructorGroupBoardItemDto) => void;
   onViewMeetings: (group: InstructorGroupBoardItemDto) => void;
 };
@@ -104,9 +106,18 @@ export function InstructorGroupDetailBody({
 export function InstructorGroupActions({
   group,
   isClaiming,
+  isQuotaReached,
   onClaim,
   onViewMeetings,
 }: GroupActionProps) {
+  if (group.assignmentState === "AVAILABLE" && isQuotaReached(group)) {
+    return (
+      <p className="m-0 w-full text-sm text-muted">
+        You have reached your quota of {group.courseCode} groups. The head of subject can still assign this group to you.
+      </p>
+    );
+  }
+
   if (group.assignmentState === "AVAILABLE") {
     return (
       <Button

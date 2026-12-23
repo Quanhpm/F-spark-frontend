@@ -315,18 +315,22 @@ export function InstructorGroupsPage() {
       toast.success(`You are now responsible for ${group.name}.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
+        // Claimed by someone else, or the quota was reached or lowered: the server says which.
         await boardQuery.refetch();
-        throw new ApiError(
-          "This group was just claimed by another instructor. The board has been refreshed.",
-          409,
-          error.payload,
-        );
+        throw new ApiError(`${error.message}. The board has been refreshed.`, 409, error.payload);
       }
       throw error;
     }
   }
 
+  /** The courses the instructor has a quota in, with how much of it is used. */
+  const quotas = courses.filter((course) => course.maxGroups !== null && course.maxGroups !== undefined);
+  const fullCourses = new Set(
+    quotas.filter((course) => course.myGroups >= course.maxGroups!).map((course) => course.courseCode),
+  );
+
   const groupActions = {
+    isQuotaReached: (group: InstructorGroupBoardItemDto) => fullCourses.has(group.courseCode),
     isClaiming: claimMutation.isPending,
     onClaim: setClaimGroup,
     onViewMeetings: (group: InstructorGroupBoardItemDto) =>
@@ -461,6 +465,17 @@ export function InstructorGroupsPage() {
         </Button>
       </header>
 
+      {quotas.length > 0 && (
+        <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted">
+          Your group quota:
+          {quotas.map((course) => (
+            <Badge key={course.courseCode} size="sm" tone={fullCourses.has(course.courseCode) ? "warning" : "neutral"}>
+              {course.courseCode} {course.myGroups}/{course.maxGroups}
+            </Badge>
+          ))}
+        </p>
+      )}
+
       <Card className="flex flex-wrap items-center gap-3 p-3">
         <TextInput
           aria-label="Search groups or students"
@@ -566,7 +581,7 @@ export function InstructorGroupsPage() {
       {claimGroup && (
         <ConfirmDialog
           confirmLabel="Claim group"
-          description={`You will become the instructor responsible for ${claimGroup.name}. Only an admin can change this assignment later.`}
+          description={`You will become the instructor responsible for ${claimGroup.name}. Only the head of subject or an admin can change this assignment later.`}
           onClose={() => setClaimGroup(null)}
           onConfirm={() => handleClaim(claimGroup)}
           title="Claim this group?"

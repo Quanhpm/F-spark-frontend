@@ -243,6 +243,7 @@ describe("AppShell route guard", () => {
     const labels = within(nav).getAllByRole("link").map((link) => link.textContent);
     expect(labels.indexOf("Course overview")).toBe(labels.indexOf("Grading") + 1);
     expect(within(nav).getByRole("link", { name: "Course overview" })).toHaveAttribute("href", "/instructor/course-overview");
+    expect(within(nav).getByRole("link", { name: "Group assignment" })).toHaveAttribute("href", "/instructor/group-assignment");
   });
 
   it("gives staff only room bookings and their profile", () => {
