@@ -16,7 +16,7 @@ import {
   Select,
   TextInput,
 } from "@/shared/components";
-import { ApiError, cn, stackedTable } from "@/shared/lib";
+import { ApiError, cn } from "@/shared/lib";
 
 import { useGroupQuotas, useHeadGroups, useHeadedCourses } from "../hooks";
 import type { CourseHeadScope, HeadGroupDto, HeadGroupFilter, InstructorGroupLoad } from "../types";
@@ -290,62 +290,63 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   );
 }
 
+/** On phones a field shows its label above the value. */
+const groupCellClassName =
+  "py-3 pr-4 align-middle max-[760px]:min-w-0 max-[760px]:p-0 max-[760px]:before:mb-1 max-[760px]:before:block max-[760px]:before:text-xs max-[760px]:before:text-muted max-[760px]:before:content-[attr(data-label)]";
+
+/** A table on wide screens; on phones each group is a card. */
 function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group: HeadGroupDto) => void }) {
   return (
-    <table className={stackedTable.table}>
-      <thead className={stackedTable.head}>
+    <table className="w-full table-fixed border-collapse text-sm max-[760px]:block">
+      <thead className="max-[760px]:hidden">
         <tr className="border-b border-border text-left text-xs text-muted">
-          <th className={headCellClassName}>Group</th>
-          <th className={headCellClassName}>Members</th>
-          <th className={headCellClassName}>FAP lecturers</th>
-          <th className={headCellClassName}>Registered</th>
+          <th className={cn(headCellClassName, "w-[30%]")}>Group</th>
           <th className={headCellClassName}>Instructor</th>
-          <th className="py-2"><span className="sr-only">Action</span></th>
+          <th className={headCellClassName}>Registered</th>
+          <th className={headCellClassName}>Main FAP lecturer</th>
+          <th className="w-24 py-2"><span className="sr-only">Action</span></th>
         </tr>
       </thead>
-      <tbody className={stackedTable.body}>
+      <tbody className="max-[760px]:grid max-[760px]:gap-3">
         {groups.map((group) => (
-          <tr className={cn("border-b border-border last:border-0", stackedTable.row)} key={group.id}>
-            <td className={cn("py-2.5 pr-3", stackedTable.titleCell)}>
-              <span className="font-medium break-words text-foreground">{group.groupNo}. {group.name}</span>
-              {group.projectName && group.projectName !== group.name && (
-                <span className="block text-xs break-words text-muted">{group.projectName}</span>
-              )}
-            </td>
-            <td className={cn("py-2.5 pr-3 text-muted", stackedTable.cell)} data-label="Members">{group.members.length}</td>
-            <td className={cn("py-2.5 pr-3 text-foreground", stackedTable.cell)} data-label="FAP lecturers">
-              <span className="flex min-w-0 flex-wrap gap-1.5 max-[760px]:justify-end">
-                {countLecturers(group).map(({ code, count }) => (
-                  <Badge className="whitespace-nowrap" key={code} size="sm">
-                    <span className="text-foreground">{code}</span> {count} {count === 1 ? "student" : "students"}
-                  </Badge>
-                ))}
+          <tr
+            className="border-border max-[760px]:grid max-[760px]:grid-cols-2 max-[760px]:gap-x-4 max-[760px]:gap-y-3.5 max-[760px]:rounded-xl max-[760px]:border max-[760px]:p-4 min-[761px]:border-b min-[761px]:last:border-0"
+            key={group.id}
+          >
+            <td className="py-3 pr-4 align-middle max-[760px]:col-span-2 max-[760px]:p-0">
+              <span className="font-semibold break-words text-foreground">{group.groupNo}. {group.name}</span>
+              <span className="mt-0.5 block text-xs break-words text-muted">
+                {group.projectName && group.projectName !== group.name && `${group.projectName} · `}
+                {group.members.length} {group.members.length === 1 ? "member" : "members"}
               </span>
             </td>
-            <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Registered">
+            <td className={groupCellClassName} data-label="Instructor">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                {group.instructorId === null ? (
+                  <Badge size="sm" tone="warning">Not assigned</Badge>
+                ) : (
+                  <span className="font-semibold text-foreground">{group.instructorCode}</span>
+                )}
+                {group.overQuota && <Badge size="sm" tone="danger">Over quota</Badge>}
+              </span>
+            </td>
+            <td className={groupCellClassName} data-label="Registered">
               {group.registeredInstructorId === null ? (
                 <span className="text-muted">—</span>
               ) : (
-                <span className="flex min-w-0 flex-wrap items-center gap-2 max-[760px]:justify-end">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-foreground">{group.registeredInstructorCode}</span>
                   {group.registeredInstructorId === group.instructorId && <Badge size="sm" tone="success">Granted</Badge>}
                 </span>
               )}
             </td>
-            <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Instructor">
-              <span className="flex min-w-0 flex-wrap items-center gap-2 max-[760px]:justify-end">
-                {group.instructorId === null ? (
-                  <Badge size="sm" tone="warning">Not assigned</Badge>
-                ) : (
-                  <span className="text-foreground">{group.instructorCode}</span>
-                )}
-                {group.overQuota && <Badge size="sm" tone="danger">Over quota</Badge>}
-              </span>
+            <td className={cn(groupCellClassName, "max-[760px]:col-span-2")} data-label="Main FAP lecturer">
+              <MainLecturer group={group} />
             </td>
-            <td className={cn("py-2.5 text-right", stackedTable.titleCell)}>
+            <td className="py-2 text-right align-middle max-[760px]:col-span-2 max-[760px]:p-0">
               <Button
                 aria-label={`${group.instructorId === null ? "Assign" : "Reassign"} ${group.name}`}
-                className="max-[760px]:w-full"
+                className={cn("w-full", group.instructorId !== null && "border-border!")}
                 onClick={() => onOpen(group)}
                 size="sm"
                 variant={group.instructorId === null ? "primary" : "secondary"}
@@ -357,5 +358,26 @@ function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** The lecturer who teaches most members; the group's dialog lists every member's lecturer. */
+function MainLecturer({ group }: { group: HeadGroupDto }) {
+  const lecturers = countLecturers(group);
+  if (lecturers.length === 0) return <span className="text-muted">—</span>;
+  const [{ code, count }, ...others] = lecturers;
+  return (
+    <span className="block" title={lecturers.map((item) => `${item.code}: ${item.count}`).join(", ")}>
+      <span className="block break-words text-foreground">{code}</span>
+      <span className="mt-0.5 block text-xs text-muted">
+        {count} of {group.members.length} students
+        {others.length > 0 && (
+          <>
+            {" · "}
+            <span className="whitespace-nowrap">+{others.length} {others.length === 1 ? "other" : "others"}</span>
+          </>
+        )}
+      </span>
+    </span>
   );
 }

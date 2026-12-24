@@ -201,16 +201,15 @@ describe("GroupAssignmentPage", () => {
 
   it("shows every member's FAP lecturer and offers those lecturers first", async () => {
     render(<GroupAssignmentPage />);
-    const lecturerCell = screen.getByText("Ghost").closest("td")!;
-    expect(lecturerCell).toHaveTextContent("AnTC4 2 studentsGhost 1 studentUnknown 1 student");
+    expect(screen.getByTitle("AnTC4: 2, Ghost: 1, Unknown: 1")).toHaveTextContent("AnTC42 of 4 students · +2 others");
 
     fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByText("FAP class GD1901")).toHaveLength(2);
     expect(within(dialog).getByText("No matching instructor")).toBeInTheDocument();
     expect(within(dialog).getByText("No FAP class")).toBeInTheDocument();
-    const lecturers = within(dialog).getByRole("group", { name: "FAP lecturers of the members" });
-    expect(within(lecturers).getAllByRole("option").map((option) => option.textContent)).toEqual([
+    const lecturerOptions = within(dialog).getByRole("group", { name: "FAP lecturers of the members" });
+    expect(within(lecturerOptions).getAllByRole("option").map((option) => option.textContent)).toEqual([
       "AnTC4 · Name AnTC4 (16 groups)",
     ]);
 
