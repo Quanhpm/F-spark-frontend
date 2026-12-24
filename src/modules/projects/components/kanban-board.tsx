@@ -20,6 +20,7 @@ import { ApiError, cn, getMinimumDateTimeLocal } from "@/shared/lib";
 import type { TaskPriority, TaskStatus, EntityId } from "@/shared/types";
 import { useCreateTaskBoard, useGroupBoard, useGroupDetails, useTaskBoards } from "../hooks";
 import { useCreateTask, useReorderTask } from "../hooks/use-task-mutations";
+import { getTaskRights } from "../lib/task-rights";
 import type { TaskBoardDto } from "../types";
 import { KanbanColumn } from "./kanban-column";
 import { TaskDetailPanel } from "./task-detail-panel";
@@ -135,16 +136,11 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
   const group = groupResponse?.data;
   const isReadOnly = group?.studentReadOnly ?? false;
   const sessionEmail = useAuthStore((state) => state.session?.user.email);
-  const isLeader = Boolean(
-    sessionEmail &&
-      (group?.leader?.email === sessionEmail ||
-        group?.members.some(
-          (member) =>
-            member.email === sessionEmail && member.role === "LEADER",
-        )),
-  );
-  // Only the leader may create boards and tasks; the API rejects everyone else.
-  const canCreate = isLeader && !isReadOnly;
+  const {
+    canManage,
+    canUpdate: canMoveTask,
+    isLeader,
+  } = getTaskRights(group, sessionEmail, isReadOnly);
   const taskBoards = useMemo(
     () => taskBoardsResponse?.data.filter((taskBoard) => !taskBoard.archivedAt) ?? [],
     [taskBoardsResponse?.data],
@@ -253,7 +249,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
     const hasLoadedBoards = Boolean(taskBoardsResponse);
 
     if (!firstMilestone || !hasLoadedGroup || !hasLoadedBoards) return;
-    if (!canCreate) return;
+    if (!canManage) return;
 
     const existingBoard = boardsByName.get(
       normalizeBoardName(firstMilestone.label),
@@ -286,7 +282,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
     );
   }, [
     boardsByName,
-    canCreate,
+    canManage,
     createTaskBoardMutation,
     groupId,
     groupResponse?.data,
@@ -323,7 +319,9 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
       }
     }
 
-    if (!sourceTask) return;
+    if (!sourceTask || !canMoveTask(sourceTask)) return;
+    // Only the leader may change the order inside a column.
+    if (!canManage && sourceTask.status === targetStatus) return;
 
     reorderTaskMutation.mutate({
       taskId,
@@ -344,7 +342,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const handleCreateTask = (e: FormEvent) => {
     e.preventDefault();
-    if (!canCreate) return;
+    if (!canManage) return;
     if (!newTitle.trim() || !addTaskStatus) return;
 
     if (newDueAt) {
@@ -417,7 +415,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
       return;
     }
 
-    if (!canCreate) {
+    if (!canManage) {
       setRequestedMilestone(milestone.label);
       return;
     }
@@ -449,7 +447,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const handleCreateCustomBoard = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canCreate) return;
+    if (!canManage) return;
     setBoardActionError("");
 
     if (!newBoardName.trim()) {
@@ -515,7 +513,8 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
       <div className="flex w-full min-w-0 max-w-full snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 pr-[12vw] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden min-[761px]:snap-none min-[761px]:pr-0">
         {columnsConfig.map((col) => (
           <KanbanColumn
-            canAddTasks={canCreate}
+            canAddTasks={canManage}
+            canMoveTask={canMoveTask}
             readOnly={isReadOnly}
             isMoving={reorderTaskMutation.isPending}
             key={col.status}
@@ -600,7 +599,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
                   title={
                     isCreated
                       ? "Open board"
-                      : canCreate
+                      : canManage
                         ? "Create board"
                         : "Not opened yet"
                   }
@@ -638,7 +637,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
                 </button>
               );
             })}
-            {canCreate && <button
+            {canManage && <button
               type="button"
               title="Add board"
               onClick={() => {
@@ -661,7 +660,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
                 {board.overdueTaskCount} overdue
               </span>
             </div>
-            {canCreate && <Button
+            {canManage && <Button
               onClick={() => {
                 setTaskFormError("");
                 setAddTaskStatus("TODO");

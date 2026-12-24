@@ -9,6 +9,7 @@ type KanbanColumnProps = {
   readOnly?: boolean;
   /** Only the group leader may create tasks. */
   canAddTasks: boolean;
+  canMoveTask: (task: TaskSummaryDto) => boolean;
   status: TaskStatus;
   label: string;
   isMoving: boolean;
@@ -23,6 +24,7 @@ type KanbanColumnProps = {
 export function KanbanColumn({
   readOnly = false,
   canAddTasks,
+  canMoveTask,
   status,
   label,
   isMoving,
@@ -162,7 +164,7 @@ export function KanbanColumn({
               )}
             >
               <TaskCard
-                readOnly={readOnly}
+                canMove={canMoveTask(task)}
                 task={task}
                 onClick={() => onTaskClick(Number(task.id))}
                 onDragStart={onDragStart}
@@ -175,7 +177,7 @@ export function KanbanColumn({
                 <select
                   aria-label={`Move ${task.title} to another status`}
                   className="min-w-0 bg-transparent text-base font-medium text-foreground outline-none"
-                  disabled={readOnly || isMoving}
+                  disabled={!canMoveTask(task) || isMoving}
                   onChange={(event) =>
                     onTaskStatusChange(
                       Number(task.id),

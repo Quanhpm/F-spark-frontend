@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
+import { useAuthStore } from "@/modules/auth";
 import { cn, getMinimumDateTimeLocal } from "@/shared/lib";
 import {
   ActionConfirmDialog,
@@ -27,6 +28,7 @@ import {
   useAddTaskComment,
   useDeleteTaskComment,
 } from "../hooks/use-task-mutations";
+import { getTaskRights } from "../lib/task-rights";
 import type { TaskActivityDto } from "../types";
 import {
   X,
@@ -256,6 +258,13 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
 
   const task = taskResponse?.data;
   const group = groupResponse?.data;
+  const sessionEmail = useAuthStore((state) => state.session?.user.email);
+  const { canManage, canUpdate, isLeader } = getTaskRights(
+    group,
+    sessionEmail,
+    readOnly,
+  );
+  const canUpdateTask = task ? canUpdate(task) : false;
   const comments = commentsResponse?.data;
   const activities = activitiesResponse?.data;
 
@@ -431,7 +440,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
       <TaskDrawerShell
       description={`Task #${task.id} · version ${task.version}`}
       headerActions={
-        !readOnly ? <Button
+        canManage ? <Button
           disabled={archiveTaskMutation.isPending}
           icon={<Archive size={15} />}
           onClick={handleArchive}
@@ -450,18 +459,37 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
               Term {group?.term} has ended — read-only.
             </div>
           )}
-          {/* Title & Description Section */}
-          {!isEditingTitleDesc ? (
+          {!readOnly && group && !isLeader && (
             <div
-              className="group rounded-xl border border-transparent p-2.5 -m-2.5 hover:bg-neutral-50/50 hover:border-border cursor-pointer transition-all"
-              onClick={readOnly ? undefined : handleStartEdit}
+              className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted"
+              role="status"
             >
-              <h2 className="m-0 break-words text-xl font-bold text-foreground group-hover:text-brand-primary">
+              {canUpdateTask
+                ? "Only your group leader can edit this task. You can update its checklist and move it on the board."
+                : "Only your group leader and the assignees can update this task. You can still comment."}
+            </div>
+          )}
+          {/* Title & Description Section */}
+          {!isEditingTitleDesc || !canManage ? (
+            <div
+              className={cn(
+                "group rounded-xl border border-transparent p-2.5 -m-2.5 transition-all",
+                canManage &&
+                  "cursor-pointer hover:bg-neutral-50/50 hover:border-border",
+              )}
+              onClick={canManage ? handleStartEdit : undefined}
+            >
+              <h2
+                className={cn(
+                  "m-0 break-words text-xl font-bold text-foreground",
+                  canManage && "group-hover:text-brand-primary",
+                )}
+              >
                 {task.title}
               </h2>
               <div className="mt-2 break-words text-sm leading-relaxed whitespace-pre-wrap text-muted">
                 {task.description || (
-                  <span className="text-muted/50 italic">No description provided. Click to add.</span>
+                  <span className="text-muted/50 italic">No description provided.{canManage && " Click to add."}</span>
                 )}
               </div>
             </div>
@@ -508,7 +536,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                 Priority
               </label>
               <Select
-                disabled={readOnly}
+                disabled={!canManage}
                 value={task.priority}
                 onChange={(e) => handlePriorityChange(e.target.value)}
               >
@@ -524,7 +552,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                 Due Date
               </label>
               <DateTimeInput
-                disabled={readOnly}
+                disabled={!canManage}
                 min={getMinimumDateTimeLocal()}
                 value={toLocalDatetime(task.dueAt)}
                 onChange={(e) => handleDateChange(e.target.value)}
@@ -549,7 +577,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                   );
                   return (
                     <button
-                      disabled={readOnly}
+                      disabled={!canManage}
                       key={member.studentId}
                       type="button"
                       onClick={() => handleAssigneeToggle(member.studentId)}
@@ -557,7 +585,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                         "inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-3 text-xs font-medium transition-all min-[761px]:h-8 min-[761px]:min-h-0",
                         isAssigned
                           ? "border-brand-primary bg-brand-primary/5 text-brand-primary"
-                          : "border-border bg-surface text-muted hover:border-brand-secondary/40"
+                          : "border-border bg-surface text-muted enabled:hover:border-brand-secondary/40"
                       )}
                     >
                       <div
@@ -604,9 +632,14 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                     key={item.id}
                     className="group/item flex items-center justify-between gap-3 rounded-xl border border-border/40 hover:border-border bg-surface p-3 transition-all"
                   >
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                    <label
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center gap-3",
+                        canUpdateTask && "cursor-pointer",
+                      )}
+                    >
                       <input
-                        disabled={readOnly}
+                        disabled={!canUpdateTask}
                         type="checkbox"
                         checked={item.completed}
                         onChange={() => handleChecklistToggle(item.id, item.completed)}
@@ -623,7 +656,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
                         {item.title}
                       </span>
                     </label>
-                    {!readOnly && <button
+                    {canUpdateTask && <button
                       aria-label={`Delete checklist item: ${item.title}`}
                       type="button"
                       onClick={() =>
@@ -647,7 +680,7 @@ export function TaskDetailPanel({ groupId, taskId, onClose, readOnly = false }: 
             </div>
 
             {/* Add Checklist Item Form */}
-            {!readOnly && <form onSubmit={handleAddChecklist} className="flex gap-2 max-[480px]:grid">
+            {canUpdateTask && <form onSubmit={handleAddChecklist} className="flex gap-2 max-[480px]:grid">
               <TextInput
                 value={newChecklistTitle}
                 onChange={(e) => setNewChecklistTitle(e.target.value)}

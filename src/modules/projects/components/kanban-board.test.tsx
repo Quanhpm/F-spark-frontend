@@ -7,8 +7,10 @@ const mocks = vi.hoisted(() => ({
   boards: [] as { archivedAt: null; defaultBoard: boolean; id: number; name: string }[],
   createBoard: vi.fn(),
   createBoardAsync: vi.fn(),
+  columns: [] as unknown[],
   email: "leader@example.com",
   readOnly: false,
+  reorder: vi.fn(),
 }));
 
 vi.mock("@/modules/auth", () => ({
@@ -23,7 +25,7 @@ vi.mock("../hooks", () => ({
     mutateAsync: mocks.createBoardAsync,
   }),
   useGroupBoard: () => ({
-    data: { data: { activeTaskCount: 0, columns: [], overdueTaskCount: 0 } },
+    data: { data: { activeTaskCount: 0, columns: mocks.columns, overdueTaskCount: 0 } },
     error: null,
     isLoading: false,
   }),
@@ -52,7 +54,7 @@ vi.mock("../hooks", () => ({
 
 vi.mock("../hooks/use-task-mutations", () => ({
   useCreateTask: () => ({ isPending: false, mutate: vi.fn() }),
-  useReorderTask: () => ({ isPending: false, mutate: vi.fn() }),
+  useReorderTask: () => ({ isPending: false, mutate: mocks.reorder }),
 }));
 
 const board = (id: number, name: string, defaultBoard = false) => ({
@@ -149,5 +151,83 @@ describe("KanbanBoard creation rights", () => {
     expect(mocks.createBoard).not.toHaveBeenCalled();
     expect(screen.getByText(/Term FA26 has ended/)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("KanbanBoard moving rights", () => {
+  const task = (id: number, title: string, email: string) => ({
+    assignees: [{ email, fullName: "Someone", studentCode: "SE", studentId: id }],
+    checklistCompletedCount: 0,
+    checklistCount: 0,
+    description: null,
+    dueAt: null,
+    id,
+    overdue: false,
+    priority: "MEDIUM",
+    status: "TODO",
+    title,
+  });
+  const card = (title: string) =>
+    screen.getByRole("button", { name: `Open task: ${title}` });
+  const drop = (taskId: number, column: string) =>
+    fireEvent.drop(screen.getByRole("heading", { name: column }), {
+      dataTransfer: { getData: () => String(taskId) },
+    });
+
+  beforeEach(() => {
+    mocks.boards = [board(2, "Checkpoint 1")];
+    mocks.columns = [
+      {
+        displayOrder: 1,
+        status: "TODO",
+        tasks: [
+          task(11, "My task", "member@example.com"),
+          task(12, "Their task", "someone@example.com"),
+        ],
+      },
+    ];
+    mocks.readOnly = false;
+    mocks.reorder.mockReset();
+  });
+
+  it("lets a member move only their own tasks to another status", () => {
+    mocks.email = "member@example.com";
+    render(<KanbanBoard groupId={7} />);
+
+    expect(card("My task")).toHaveAttribute("draggable", "true");
+    expect(card("Their task")).toHaveAttribute("draggable", "false");
+    expect(screen.getByLabelText("Move My task to another status")).toBeEnabled();
+    expect(screen.getByLabelText("Move Their task to another status")).toBeDisabled();
+
+    drop(12, "Done");
+    drop(11, "To Do");
+    expect(mocks.reorder).not.toHaveBeenCalled();
+
+    drop(11, "Done");
+    expect(mocks.reorder).toHaveBeenCalledWith({
+      targetIndex: 0,
+      targetStatus: "DONE",
+      taskId: 11,
+    });
+  });
+
+  it("lets the leader move and reorder every task", () => {
+    mocks.email = "leader@example.com";
+    render(<KanbanBoard groupId={7} />);
+
+    expect(card("Their task")).toHaveAttribute("draggable", "true");
+    drop(12, "Done");
+    drop(11, "To Do");
+    expect(mocks.reorder).toHaveBeenCalledTimes(2);
+  });
+
+  it("locks every task in an ended term", () => {
+    mocks.email = "leader@example.com";
+    mocks.readOnly = true;
+    render(<KanbanBoard groupId={7} />);
+
+    expect(card("My task")).toHaveAttribute("draggable", "false");
+    drop(11, "Done");
+    expect(mocks.reorder).not.toHaveBeenCalled();
   });
 });

@@ -4,13 +4,13 @@ import { TaskPriorityBadge } from "./task-priority-badge";
 import { CalendarClock, CheckSquare } from "lucide-react";
 
 type TaskCardProps = {
-  readOnly?: boolean;
+  canMove: boolean;
   task: TaskSummaryDto;
   onClick: () => void;
   onDragStart: (e: React.DragEvent, taskId: number, currentStatus: string) => void;
 };
 
-export function TaskCard({ readOnly = false, task, onClick, onDragStart }: TaskCardProps) {
+export function TaskCard({ canMove, task, onClick, onDragStart }: TaskCardProps) {
   const isOverdue = task.overdue;
 
   // Format initials for assignees
@@ -35,7 +35,7 @@ export function TaskCard({ readOnly = false, task, onClick, onDragStart }: TaskC
   return (
     <div
       aria-label={`Open task: ${task.title}`}
-      draggable={!readOnly}
+      draggable={canMove}
       onDragStart={(e) => onDragStart(e, Number(task.id), task.status)}
       onClick={onClick}
       onKeyDown={(event) => {
@@ -47,7 +47,8 @@ export function TaskCard({ readOnly = false, task, onClick, onDragStart }: TaskC
       role="button"
       tabIndex={0}
       className={cn(
-        "group relative flex min-h-11 min-w-0 cursor-grab select-none flex-col gap-3 rounded-xl border border-transparent bg-surface p-3.5 shadow-card outline-none transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-secondary/30 hover:shadow-card-interactive focus-visible:border-brand-secondary focus-visible:shadow-[0_0_0_4px_rgba(237,161,47,0.16)] active:cursor-grabbing"
+        "group relative flex min-h-11 min-w-0 select-none flex-col gap-3 rounded-xl border border-transparent bg-surface p-3.5 shadow-card outline-none transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-secondary/30 hover:shadow-card-interactive focus-visible:border-brand-secondary focus-visible:shadow-[0_0_0_4px_rgba(237,161,47,0.16)]",
+        canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
       )}
     >
       <div className="flex min-w-0 items-start justify-between gap-3">
