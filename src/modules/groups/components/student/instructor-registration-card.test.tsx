@@ -59,7 +59,7 @@ describe("InstructorRegistrationCard", () => {
   it("lets the leader cancel after confirming", async () => {
     mocks.registration = { ...mocks.registration!, registered: an };
     render(<InstructorRegistrationCard groupId={7} />);
-    expect(screen.getByText("Under consideration")).toBeInTheDocument();
+    expect(screen.getByText("Tran Cong An (AnTC4)")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel registration" }));
     expect(mocks.save).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("InstructorRegistrationCard", () => {
     mocks.registration = { ...mocks.registration, closesAt: null, fulfilled: true, open: false };
     rerender(<InstructorRegistrationCard groupId={7} />);
     expect(screen.getByText("Registration closed")).toBeInTheDocument();
-    expect(screen.getByText("Granted")).toBeInTheDocument();
+    expect(screen.queryByText(/Granted|Under consideration/)).not.toBeInTheDocument();
   });
 
   it("is hidden when registration is closed and the group registered nobody", () => {

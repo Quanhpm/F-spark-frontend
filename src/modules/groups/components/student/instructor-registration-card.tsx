@@ -38,7 +38,7 @@ export function InstructorRegistrationCard({ groupId }: { groupId: number }) {
   const registration = registrationQuery.data?.data;
 
   if (!registration || (!registration.open && !registration.registered)) return null;
-  const { canEdit, closesAt, fulfilled, open, registered } = registration;
+  const { canEdit, closesAt, open, registered } = registration;
 
   return (
     <Card>
@@ -59,15 +59,8 @@ export function InstructorRegistrationCard({ groupId }: { groupId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
           <div className="grid min-w-0 gap-1">
             <span className="text-xs text-muted">Registered instructor</span>
-            <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-              <span className="min-w-0 break-words">
-                {registered ? instructorLabel(registered) : "Nobody yet"}
-              </span>
-              {registered && (
-                <Badge size="sm" tone={fulfilled ? "success" : "warning"}>
-                  {fulfilled ? "Granted" : "Under consideration"}
-                </Badge>
-              )}
+            <span className="min-w-0 text-sm font-semibold break-words text-foreground">
+              {registered ? instructorLabel(registered) : "Nobody yet"}
             </span>
           </div>
           {canEdit && (

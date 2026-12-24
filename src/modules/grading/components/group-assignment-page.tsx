@@ -334,10 +334,7 @@ function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group
               {group.registeredInstructorId === null ? (
                 <span className="text-muted">—</span>
               ) : (
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-foreground">{group.registeredInstructorCode}</span>
-                  {group.registeredInstructorId === group.instructorId && <Badge size="sm" tone="success">Granted</Badge>}
-                </span>
+                <span className="break-words text-foreground">{group.registeredInstructorCode}</span>
               )}
             </td>
             <td className={cn(groupCellClassName, "max-[760px]:col-span-2")} data-label="Main FAP lecturer">
