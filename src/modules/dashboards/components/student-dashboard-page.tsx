@@ -333,7 +333,7 @@ export function StudentDashboardPage() {
       {activeGroupId && (
         <Card>
           <CardHeader
-            description="Status of your course milestones, submissions and grading."
+            description="Deadline and grading status of each course milestone."
             title="Course Milestones Status"
           />
           <CardContent>
@@ -371,13 +371,10 @@ export function StudentDashboardPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2.5">
-                      {m.submitted ? (
+                      {/* Students have no page to submit from, so a missing submission is not pointed out. */}
+                      {m.submitted && (
                         <Badge tone="brand" size="sm">
                           {m.submissionStatus || "SUBMITTED"}
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral" size="sm">
-                          Not Submitted
                         </Badge>
                       )}
 
