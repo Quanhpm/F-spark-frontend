@@ -12,6 +12,7 @@ import {
   getGradeModeration,
   getGradingProgress,
   getGroupGradeMatrix,
+  getRegistrationWindow,
   gradeGroup,
   listArchivedGradeTerms,
   listHeadGroups,
@@ -21,6 +22,7 @@ import {
   respondToContributions,
   saveGradeModeration,
   saveGroupQuotas,
+  saveRegistrationWindow,
   selectModeratedMilestone,
   unassignInstructorAsHead,
 } from "../api";
@@ -30,6 +32,7 @@ import type {
   GradeModerationScope,
   GradeModerationSetting,
   HeadGroupQuery,
+  RegistrationWindowDto,
   SaveGroupQuotasRequest,
   UpsertMilestoneContributionsRequest,
   UpsertMilestoneGroupGradeRequest,
@@ -236,6 +239,23 @@ export function useSaveGroupQuotas() {
       queryClient.invalidateQueries({ queryKey: [...queryKeys.grading.all, "head-groups"] });
       queryClient.invalidateQueries({ queryKey: queryKeys.groups.all });
     },
+  });
+}
+
+export function useRegistrationWindow(scope: CourseHeadScope) {
+  return useQuery({
+    queryFn: () => getRegistrationWindow(scope),
+    queryKey: queryKeys.grading.registrationWindow(scope.term, scope.courseCode),
+    retry: false,
+  });
+}
+
+export function useSaveRegistrationWindow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RegistrationWindowDto) => saveRegistrationWindow(payload),
+    onSuccess: (response, { courseCode, term }) =>
+      queryClient.setQueryData(queryKeys.grading.registrationWindow(term, courseCode), response),
   });
 }
 

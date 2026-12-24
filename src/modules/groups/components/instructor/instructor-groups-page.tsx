@@ -62,6 +62,11 @@ function getErrorMessage(error: unknown) {
     : "Something went wrong. Please try again.";
 }
 
+/** Claiming such a group needs the instructor's confirmation. */
+function registeredAnother(group: InstructorGroupBoardItemDto) {
+  return group.registeredInstructorCode !== null && !group.registeredMe;
+}
+
 function describeCount(total: number, assignment: InstructorGroupAssignmentFilter) {
   const groups = total === 1 ? "group" : "groups";
   switch (assignment) {
@@ -71,6 +76,8 @@ function describeCount(total: number, assignment: InstructorGroupAssignmentFilte
       return `You supervise ${total} ${groups}`;
     case "OTHER":
       return `${total} ${groups} with other instructors`;
+    case "REGISTERED_ME":
+      return `${total} ${groups} registered you`;
     default:
       return `${total} ${groups}`;
   }
@@ -302,6 +309,9 @@ export function InstructorGroupsPage() {
     setAssignment(DEFAULT_ASSIGNMENT);
   }
 
+  // The board may be refreshed while the dialog is open, and a registration can appear then.
+  const claimTarget = claimGroup && (groups.find((group) => group.id === claimGroup.id) ?? claimGroup);
+
   /** Filters other than the search box, counted on the phone "Filters" button. */
   const extraFilterCount = [
     courseCode,
@@ -311,11 +321,15 @@ export function InstructorGroupsPage() {
 
   async function handleClaim(group: InstructorGroupBoardItemDto) {
     try {
-      await claimMutation.mutateAsync(group.id);
+      await claimMutation.mutateAsync({
+        confirmRegistration: registeredAnother(group),
+        groupId: group.id,
+      });
       toast.success(`You are now responsible for ${group.name}.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        // Claimed by someone else, or the quota was reached or lowered: the server says which.
+        // Claimed by someone else, registered another instructor meanwhile, or the quota was reached
+        // or lowered: the server says which.
         await boardQuery.refetch();
         throw new ApiError(`${error.message}. The board has been refreshed.`, 409, error.payload);
       }
@@ -578,20 +592,26 @@ export function InstructorGroupsPage() {
         />
       )}
 
-      {claimGroup && (
+      {claimTarget && (
         <ConfirmDialog
           confirmLabel="Claim group"
-          description={`You will become the instructor responsible for ${claimGroup.name}. Only the head of subject or an admin can change this assignment later.`}
+          description={`You will become the instructor responsible for ${claimTarget.name}. Only the head of subject or an admin can change this assignment later.`}
           onClose={() => setClaimGroup(null)}
-          onConfirm={() => handleClaim(claimGroup)}
+          onConfirm={() => handleClaim(claimTarget)}
           title="Claim this group?"
         >
           <div className="rounded-xl border border-border bg-background p-4 text-sm">
-            <strong className="block text-foreground">{claimGroup.name}</strong>
+            <strong className="block text-foreground">{claimTarget.name}</strong>
             <span className="text-muted">
-              {claimGroup.term} · {claimGroup.courseCode} · Group {claimGroup.groupNo}
+              {claimTarget.term} · {claimTarget.courseCode} · Group {claimTarget.groupNo}
             </span>
           </div>
+          {registeredAnother(claimTarget) && (
+            <p className="m-0 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+              This group registered {claimTarget.registeredInstructorName} ({claimTarget.registeredInstructorCode})
+              for its checkpoints. Claim it only if you still want to supervise it; the group will be told.
+            </p>
+          )}
         </ConfirmDialog>
       )}
 

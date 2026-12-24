@@ -22,6 +22,7 @@ import { useGroupQuotas, useHeadGroups, useHeadedCourses } from "../hooks";
 import type { CourseHeadScope, HeadGroupDto, HeadGroupFilter, InstructorGroupLoad } from "../types";
 import { GroupQuotaCard } from "./group-quota-card";
 import { HeadGroupDialog } from "./head-group-dialog";
+import { RegistrationWindowCard } from "./registration-window-card";
 
 const PAGE_SIZE = 20;
 const GROUPS_ID = "head-groups";
@@ -114,7 +115,8 @@ export function GroupAssignmentPage() {
 
 function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   const [filter, setFilter] = useState<HeadGroupFilter>("ALL");
-  const [instructor, setInstructor] = useState<InstructorGroupLoad | null>(null);
+  // One instructor from the quota table: the groups they supervise, or those that registered them.
+  const [instructor, setInstructor] = useState<{ load: InstructorGroupLoad; registered: boolean } | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -123,8 +125,9 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   const groupsQuery = useHeadGroups({
     ...scope,
     filter,
-    instructorId: instructor?.instructorId,
+    instructorId: instructor && !instructor.registered ? instructor.load.instructorId : undefined,
     page,
+    registeredInstructorId: instructor?.registered ? instructor.load.instructorId : undefined,
     search: debouncedSearch || undefined,
     size: PAGE_SIZE,
   });
@@ -150,6 +153,8 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
     { label: "All", value: "ALL" },
     { label: quotas ? `No instructor (${quotas.unassignedGroups})` : "No instructor", value: "UNASSIGNED" },
     { label: "Over quota", value: "OVER_QUOTA" },
+    { label: "Registration not granted", value: "REGISTERED" },
+    { label: "Not registered", value: "NOT_REGISTERED" },
   ];
 
   function chooseFilter(value: HeadGroupFilter) {
@@ -158,19 +163,25 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
     setPage(0);
   }
 
-  function showGroupsOf(load: InstructorGroupLoad) {
+  function showGroupsOf(load: InstructorGroupLoad, registered: boolean) {
     setFilter("ALL");
-    setInstructor(load);
+    setInstructor({ load, registered });
     setPage(0);
     document.getElementById(GROUPS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
     <>
+      <RegistrationWindowCard {...scope} />
+
       {quotasQuery.isLoading ? (
         <LoadingState title="Loading instructors" />
       ) : quotas ? (
-        <GroupQuotaCard onShowGroups={showGroupsOf} quotas={quotas} />
+        <GroupQuotaCard
+          onShowGroups={(load) => showGroupsOf(load, false)}
+          onShowRegistrations={(load) => showGroupsOf(load, true)}
+          quotas={quotas}
+        />
       ) : (
         <EmptyState description={errorMessage(quotasQuery.error)} title="Unable to load the quotas" />
       )}
@@ -205,12 +216,12 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
               ))}
               {instructor && (
                 <Button
-                  aria-label={`Stop showing only groups of ${instructor.instructorCode}`}
+                  aria-label={`Stop showing only groups ${instructor.registered ? "that registered" : "of"} ${instructor.load.instructorCode}`}
                   icon={<X size={14} />}
                   onClick={() => chooseFilter("ALL")}
                   size="sm"
                 >
-                  {instructor.instructorCode}
+                  {instructor.registered ? "Registered " : ""}{instructor.load.instructorCode}
                 </Button>
               )}
             </div>
@@ -227,7 +238,9 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
                   ? "Every group has an instructor."
                   : filter === "OVER_QUOTA" && !debouncedSearch
                     ? "No instructor supervises more groups than their quota."
-                    : "Try another search or filter."
+                    : filter === "REGISTERED" && !debouncedSearch
+                      ? "No registration is waiting."
+                      : "Try another search or filter."
               }
               icon={<Users size={22} />}
               title="No groups here"
@@ -286,6 +299,7 @@ function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group
           <th className={headCellClassName}>Group</th>
           <th className={headCellClassName}>Members</th>
           <th className={headCellClassName}>FAP lecturers</th>
+          <th className={headCellClassName}>Registered</th>
           <th className={headCellClassName}>Instructor</th>
           <th className="py-2"><span className="sr-only">Action</span></th>
         </tr>
@@ -302,6 +316,16 @@ function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group
             <td className={cn("py-2.5 pr-3 text-muted", stackedTable.cell)} data-label="Members">{group.members.length}</td>
             <td className={cn("py-2.5 pr-3 text-foreground", stackedTable.cell)} data-label="FAP lecturers">
               <span className="min-w-0 break-words">{summarizeLecturers(group)}</span>
+            </td>
+            <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Registered">
+              {group.registeredInstructorId === null ? (
+                <span className="text-muted">—</span>
+              ) : (
+                <span className="flex min-w-0 flex-wrap items-center gap-2 max-[760px]:justify-end">
+                  <span className="text-foreground">{group.registeredInstructorCode}</span>
+                  {group.registeredInstructorId === group.instructorId && <Badge size="sm" tone="success">Granted</Badge>}
+                </span>
+              )}
             </td>
             <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Instructor">
               <span className="flex min-w-0 flex-wrap items-center gap-2 max-[760px]:justify-end">

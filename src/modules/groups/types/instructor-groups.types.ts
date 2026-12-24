@@ -19,12 +19,19 @@ export type InstructorGroupAssignmentFilter =
   | "ALL"
   | "AVAILABLE"
   | "MINE"
-  | "OTHER";
+  | "OTHER"
+  /** Groups that registered the signed-in instructor, whoever supervises them. */
+  | "REGISTERED_ME";
 
 export type InstructorGroupAssignmentState = Exclude<
   InstructorGroupAssignmentFilter,
-  "ALL"
+  "ALL" | "REGISTERED_ME"
 >;
+
+export type ClaimInstructorGroupVariables = {
+  confirmRegistration: boolean;
+  groupId: number;
+};
 
 export type InstructorGroupBoardQuery = {
   page?: number;
@@ -64,6 +71,10 @@ export type InstructorGroupBoardItemDto = {
   instructorCode: string | null;
   instructorName: string | null;
   assignmentState: InstructorGroupAssignmentState;
+  /** The instructor the group would like; null when it registered nobody. */
+  registeredInstructorCode: string | null;
+  registeredInstructorName: string | null;
+  registeredMe: boolean;
   members: InstructorGroupBoardMemberDto[];
 };
 
@@ -72,6 +83,7 @@ export type InstructorGroupBoardSummaryDto = {
   availableGroups: number;
   myGroups: number;
   otherGroups: number;
+  registeredGroups: number;
 };
 
 export type InstructorCourseGroupCountDto = InstructorGroupBoardSummaryDto & {

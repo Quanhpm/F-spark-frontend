@@ -29,6 +29,7 @@ import type {
 import { formatGroupMentorContacts } from "../../utils/group-mentors";
 import { ConfirmDialog } from "./confirm-dialog";
 import { GroupFormModal } from "./group-form-modal";
+import { InstructorRegistrationCard } from "./instructor-registration-card";
 import { InvitationList } from "./invitation-list";
 import { JoinRequestSection } from "./join-request-section";
 import { MeetingBookingSection } from "./meeting-booking-section";
@@ -293,6 +294,8 @@ export function ActiveGroupWorkspace({
           </div>
         </CardContent>
       </Card>
+
+      <InstructorRegistrationCard groupId={group.id} />
 
       <MemberList
         group={group}

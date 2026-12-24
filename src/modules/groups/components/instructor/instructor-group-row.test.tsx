@@ -6,6 +6,9 @@ import { InstructorGroupRow } from "./instructor-group-row";
 
 const group: InstructorGroupBoardItemDto = {
   assignmentState: "OTHER",
+  registeredInstructorCode: null,
+  registeredInstructorName: null,
+  registeredMe: false,
   courseCode: "EXE201",
   groupNo: "97",
   id: 5,

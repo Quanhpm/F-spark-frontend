@@ -76,12 +76,20 @@ export function HeadGroupDialog({
 
   const lecturerIds = new Set(group.members.map((member) => member.fapLecturerId));
   const choices = instructors.filter((load) => load.active && load.instructorId !== group.instructorId);
-  const lecturers = choices.filter((load) => lecturerIds.has(load.instructorId));
-  const others = choices.filter((load) => !lecturerIds.has(load.instructorId));
+  const registered = choices.find((load) => load.instructorId === group.registeredInstructorId);
+  const unregistered = choices.filter((load) => load !== registered);
+  const lecturers = unregistered.filter((load) => lecturerIds.has(load.instructorId));
+  const others = unregistered.filter((load) => !lecturerIds.has(load.instructorId));
   const chosen = choices.find((load) => load.instructorId === instructorId);
 
   const facts: Array<[string, string]> = [
     ["Instructor", group.instructorId === null ? "Not assigned" : `${group.instructorName ?? ""} (${group.instructorCode ?? ""})`],
+    [
+      "Registered instructor",
+      group.registeredInstructorId === null
+        ? "None"
+        : `${group.registeredInstructorName ?? ""} (${group.registeredInstructorCode ?? ""})`,
+    ],
     ["Mentor", group.mentorNames.join(", ") || "Not assigned"],
     ["Research domain", group.researchDomain || "Not provided"],
     ["Members", String(group.members.length)],
@@ -151,6 +159,11 @@ export function HeadGroupDialog({
             value={instructorId ?? ""}
           >
             <option value="">Choose an instructor</option>
+            {registered && (
+              <optgroup label="Registered by the group">
+                <option value={registered.instructorId}>{loadLabel(registered)}</option>
+              </optgroup>
+            )}
             {lecturers.length > 0 && (
               <optgroup label="FAP lecturers of the members">
                 {lecturers.map((load) => (
@@ -158,7 +171,7 @@ export function HeadGroupDialog({
                 ))}
               </optgroup>
             )}
-            <optgroup label={lecturers.length > 0 ? "Other instructors" : "Instructors"}>
+            <optgroup label={registered || lecturers.length > 0 ? "Other instructors" : "Instructors"}>
               {others.map((load) => (
                 <option key={load.instructorId} value={load.instructorId}>{loadLabel(load)}</option>
               ))}

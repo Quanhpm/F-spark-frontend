@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CourseGroupQuotasDto, HeadGroupDto, HeadGroupQuery, InstructorAssignmentPreviewDto } from "../types";
+import type {
+  CourseGroupQuotasDto,
+  HeadGroupDto,
+  HeadGroupQuery,
+  InstructorAssignmentPreviewDto,
+  RegistrationWindowDto,
+} from "../types";
 import { GroupAssignmentPage } from "./group-assignment-page";
 
 const mocks = vi.hoisted(() => ({
@@ -12,8 +18,10 @@ const mocks = vi.hoisted(() => ({
   preview: null as InstructorAssignmentPreviewDto | null,
   quotas: null as CourseGroupQuotasDto | null,
   save: vi.fn(),
+  saveWindow: vi.fn(),
   totalPages: 1,
   unassign: vi.fn(),
+  window: null as RegistrationWindowDto | null,
 }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -51,7 +59,9 @@ vi.mock("../hooks", () => ({
     };
   },
   useHeadedCourses: () => ({ data: { data: mocks.courses }, isLoading: false }),
+  useRegistrationWindow: () => ({ data: { data: mocks.window }, isError: false }),
   useSaveGroupQuotas: () => ({ isPending: false, mutateAsync: mocks.save }),
+  useSaveRegistrationWindow: () => ({ isPending: false, mutateAsync: mocks.saveWindow }),
   useUnassignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.unassign }),
 }));
 
@@ -64,6 +74,7 @@ function load(instructorId: number, code: string, overrides = {}) {
     instructorCode: code,
     instructorId,
     maxGroups: null as number | null,
+    registeredGroups: 0,
     suggestedGroups: 0 as number | null,
     ...overrides,
   };
@@ -93,6 +104,8 @@ describe("GroupAssignmentPage", () => {
     Element.prototype.scrollIntoView = vi.fn();
     mocks.assign.mockResolvedValue({});
     mocks.save.mockResolvedValue({});
+    mocks.saveWindow.mockResolvedValue({});
+    mocks.window = { closesAt: null, courseCode: "EXE101", open: false, term: "FA26" };
     mocks.unassign.mockResolvedValue({});
     mocks.courses = ["EXE101"];
     mocks.groupQueries = [];
@@ -131,6 +144,9 @@ describe("GroupAssignmentPage", () => {
         name: "Open Team",
         overQuota: false,
         projectName: null,
+        registeredInstructorCode: null,
+        registeredInstructorId: null,
+        registeredInstructorName: null,
         researchDomain: null,
         term: "FA26",
       },
@@ -247,6 +263,63 @@ describe("GroupAssignmentPage", () => {
     expect(mocks.unassign).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take back" }));
     await waitFor(() => expect(mocks.unassign).toHaveBeenCalledWith(70));
+  });
+
+  it("opens registration with a Vietnam-time deadline and closes it", async () => {
+    const { unmount } = render(<GroupAssignmentPage />);
+    fireEvent.change(screen.getByLabelText("Deadline (optional)"), { target: { value: "2020-01-01T08:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open registration" }));
+    expect(screen.getByText("Choose a deadline in the future.")).toBeInTheDocument();
+    expect(mocks.saveWindow).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Deadline (optional)"), { target: { value: "2099-01-01T06:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open registration" }));
+    await waitFor(() => expect(mocks.saveWindow).toHaveBeenCalledWith({
+      closesAt: "2098-12-31T23:30:00.000Z",
+      courseCode: "EXE101",
+      open: true,
+      term: "FA26",
+    }));
+    unmount();
+
+    mocks.window = { ...mocks.window!, closesAt: "2098-12-31T23:30:00Z", open: true };
+    render(<GroupAssignmentPage />);
+    expect(screen.getByLabelText("Deadline (optional)")).toHaveValue("2099-01-01T06:30");
+    expect(screen.getByText(/Open until 1 Jan 2099, 06:30/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save deadline" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close registration" }));
+    await waitFor(() => expect(mocks.saveWindow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ closesAt: null, open: false }),
+    ));
+  });
+
+  it("shows whom groups registered and offers that instructor first", () => {
+    mocks.quotas!.instructors[2].registeredGroups = 1;
+    mocks.groups[0] = {
+      ...mocks.groups[0],
+      registeredInstructorCode: "HoangPG",
+      registeredInstructorId: 3,
+      registeredInstructorName: "Name HoangPG",
+    };
+    render(<GroupAssignmentPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show the 1 groups that registered HoangPG" }));
+    expect(lastQuery()).toMatchObject({ filter: "ALL", registeredInstructorId: 3 });
+    expect(lastQuery().instructorId).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Registration not granted" }));
+    expect(lastQuery()).toMatchObject({ filter: "REGISTERED", page: 0 });
+    expect(lastQuery().registeredInstructorId).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Not registered" }));
+    expect(lastQuery().filter).toBe("NOT_REGISTERED");
+
+    fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
+    const options = within(screen.getByLabelText("Assign to")).getAllByRole("option").map((option) => option.textContent);
+    expect(options).toEqual([
+      "Choose an instructor",
+      "HoangPG · Name HoangPG (0 groups)",
+      "AnTC4 · Name AnTC4 (16 groups)",
+      "ThanhNTL2 · Name ThanhNTL2 (22 groups)",
+    ]);
   });
 
   it("pages through the groups", () => {

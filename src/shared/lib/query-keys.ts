@@ -56,6 +56,8 @@ export const queryKeys = {
       [...queryKeys.groups.all, groupId, "join-requests"] as const,
     myJoinRequests: () =>
       [...queryKeys.groups.all, "join-requests", "me"] as const,
+    instructorRegistration: (groupId: number) =>
+      [...queryKeys.groups.all, groupId, "instructor-registration"] as const,
     instructorMe: (filters?: QueryFilters) =>
       [...queryKeys.groups.all, "instructor", "me", filters ?? {}] as const,
     instructorBoard: (filters?: QueryFilters) =>
@@ -156,6 +158,8 @@ export const queryKeys = {
       [...queryKeys.grading.all, "head-progress", term, courseCode] as const,
     headQuotas: (term: string, courseCode: string) =>
       [...queryKeys.grading.all, "head-quotas", term, courseCode] as const,
+    registrationWindow: (term: string, courseCode: string) =>
+      [...queryKeys.grading.all, "registration-window", term, courseCode] as const,
     headGroups: (query: object) => [...queryKeys.grading.all, "head-groups", query] as const,
     headAssignmentPreview: (groupId: number, instructorId: number | null) =>
       [...queryKeys.grading.all, "head-groups", groupId, "preview", instructorId] as const,

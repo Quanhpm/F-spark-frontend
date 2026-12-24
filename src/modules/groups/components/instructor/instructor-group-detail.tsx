@@ -38,6 +38,14 @@ export function InstructorGroupDetailBody({
         ? `${group.instructorName}${group.instructorCode ? ` (${group.instructorCode})` : ""}`
         : "Not assigned",
     ],
+    [
+      "Registered instructor",
+      group.registeredMe
+        ? "You"
+        : group.registeredInstructorCode
+          ? `${group.registeredInstructorName ?? ""} (${group.registeredInstructorCode})`
+          : "None",
+    ],
     ["Research domain", group.researchDomain || "Not provided"],
   ];
 

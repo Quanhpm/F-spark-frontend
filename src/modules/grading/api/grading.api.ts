@@ -19,6 +19,7 @@ import type {
   HeadGroupDto,
   HeadGroupQuery,
   InstructorAssignmentPreviewDto,
+  RegistrationWindowDto,
   SaveGroupQuotasRequest,
 } from "../types";
 
@@ -125,6 +126,14 @@ export function getGroupQuotas(scope: CourseHeadScope) {
 
 export function saveGroupQuotas(payload: SaveGroupQuotasRequest) {
   return apiPut<ApiResponse<CourseGroupQuotasDto>>("/api/instructor/head/quotas", payload);
+}
+
+export function getRegistrationWindow(scope: CourseHeadScope) {
+  return apiGet<ApiResponse<RegistrationWindowDto>>("/api/instructor/head/registration-window", { query: scope });
+}
+
+export function saveRegistrationWindow(payload: RegistrationWindowDto) {
+  return apiPut<ApiResponse<RegistrationWindowDto>>("/api/instructor/head/registration-window", payload);
 }
 
 export function listHeadGroups(query: HeadGroupQuery) {

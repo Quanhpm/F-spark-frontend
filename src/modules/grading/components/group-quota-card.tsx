@@ -25,17 +25,34 @@ function parseQuota(value: string) {
   return /^\d{1,4}$/.test(value.trim()) && Number(value) <= 1000 ? Number(value) : null;
 }
 
-/** Instructors who teach, supervise or have a quota in the course; the rest are listed on request. */
+/** Instructors who teach, supervise, are registered or have a quota in the course; the rest are listed on request. */
 function isInvolved(load: InstructorGroupLoad) {
-  return load.fapClasses.length > 0 || load.currentGroups > 0 || (load.maxGroups ?? 0) > 0;
+  return load.fapClasses.length > 0 || load.currentGroups > 0 || load.registeredGroups > 0 || (load.maxGroups ?? 0) > 0;
+}
+
+/** A number of groups that lists them when clicked. */
+function GroupCount({ count, label, onClick }: { count: number; label: string; onClick: () => void }) {
+  if (count === 0) return <span className="text-muted">0</span>;
+  return (
+    <button
+      aria-label={label}
+      className="border-0 bg-transparent p-0 font-semibold text-brand-primary underline-offset-2 hover:underline"
+      onClick={onClick}
+      type="button"
+    >
+      {count}
+    </button>
+  );
 }
 
 /** The head of subject's quota of groups per instructor, with the number the course's formula suggests. */
 export function GroupQuotaCard({
   onShowGroups,
+  onShowRegistrations,
   quotas,
 }: {
   onShowGroups: (instructor: InstructorGroupLoad) => void;
+  onShowRegistrations: (instructor: InstructorGroupLoad) => void;
   quotas: CourseGroupQuotasDto;
 }) {
   const saveMutation = useSaveGroupQuotas();
@@ -132,6 +149,7 @@ export function GroupQuotaCard({
               <th className={headCellClassName}>Instructor</th>
               <th className={headCellClassName}>FAP classes</th>
               <th className={headCellClassName}>Groups now</th>
+              <th className={headCellClassName}>Registered by</th>
               <th className={headCellClassName}>Suggested</th>
               <th className={headCellClassName}>Quota</th>
             </tr>
@@ -156,18 +174,18 @@ export function GroupQuotaCard({
                     </span>
                   </td>
                   <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="Groups now">
-                    {load.currentGroups === 0 ? (
-                      <span className="text-muted">0</span>
-                    ) : (
-                      <button
-                        aria-label={`Show the ${load.currentGroups} groups of ${name}`}
-                        className="border-0 bg-transparent p-0 font-semibold text-brand-primary underline-offset-2 hover:underline"
-                        onClick={() => onShowGroups(load)}
-                        type="button"
-                      >
-                        {load.currentGroups}
-                      </button>
-                    )}
+                    <GroupCount
+                      count={load.currentGroups}
+                      label={`Show the ${load.currentGroups} groups of ${name}`}
+                      onClick={() => onShowGroups(load)}
+                    />
+                  </td>
+                  <td className={cn("py-2 pr-3", stackedTable.cell)} data-label="Registered by">
+                    <GroupCount
+                      count={load.registeredGroups}
+                      label={`Show the ${load.registeredGroups} groups that registered ${name}`}
+                      onClick={() => onShowRegistrations(load)}
+                    />
                   </td>
                   <td className={cn("py-2 pr-3 text-muted", stackedTable.cell)} data-label="Suggested">
                     {load.suggestedGroups ?? "—"}

@@ -4,6 +4,7 @@ import type { ApiResponse } from "@/shared/types";
 import type {
   AssignInstructorRequest,
   AssignMentorRequest,
+  ClaimInstructorGroupVariables,
   InstructorAssignedGroupDetailDto,
   InstructorGroupBoardItemDto,
   InstructorGroupBoardQuery,
@@ -19,9 +20,13 @@ export function listInstructorGroupBoard(query: InstructorGroupBoardQuery = {}) 
   );
 }
 
-export function claimInstructorGroup(groupId: number) {
+/** A group that registered another instructor is claimed only with `confirmRegistration`. */
+export function claimInstructorGroup({
+  confirmRegistration,
+  groupId,
+}: ClaimInstructorGroupVariables) {
   return apiPost<ApiResponse<InstructorGroupBoardItemDto>>(
-    `/api/instructor/groups/${groupId}/claim`,
+    `/api/instructor/groups/${groupId}/claim${confirmRegistration ? "?confirmRegistration=true" : ""}`,
   );
 }
 

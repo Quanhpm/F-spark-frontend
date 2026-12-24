@@ -266,6 +266,8 @@ export type InstructorGroupLoad = {
   suggestedGroups: number | null;
   /** The saved quota; null when the course has no quotas. */
   maxGroups: number | null;
+  /** Groups that would like this instructor, whoever supervises them. */
+  registeredGroups: number;
 };
 
 export type CourseGroupQuotasDto = {
@@ -286,11 +288,19 @@ export type SaveGroupQuotasRequest = CourseHeadScope & {
   quotas: Array<{ instructorId: number; maxGroups: number }>;
 };
 
-export type HeadGroupFilter = "ALL" | "UNASSIGNED" | "OVER_QUOTA";
+/** Whether group leaders of the course may register an instructor now, and until when. */
+export type RegistrationWindowDto = CourseHeadScope & {
+  open: boolean;
+  closesAt: string | null;
+};
+
+/** REGISTERED: the registered instructor does not supervise the group (yet). */
+export type HeadGroupFilter = "ALL" | "UNASSIGNED" | "OVER_QUOTA" | "REGISTERED" | "NOT_REGISTERED";
 
 export type HeadGroupQuery = CourseHeadScope & {
   filter?: HeadGroupFilter;
   instructorId?: number;
+  registeredInstructorId?: number;
   search?: string;
   page?: number;
   size?: number;
@@ -324,6 +334,10 @@ export type HeadGroupDto = {
   instructorCode: string | null;
   instructorName: string | null;
   overQuota: boolean;
+  /** The instructor the group would like; null when it registered nobody. */
+  registeredInstructorId: number | null;
+  registeredInstructorCode: string | null;
+  registeredInstructorName: string | null;
   members: HeadGroupMemberDto[];
 };
 

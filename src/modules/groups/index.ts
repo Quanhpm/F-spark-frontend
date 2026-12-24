@@ -8,6 +8,7 @@ export {
   isMeetingOwnedByCurrentMentor,
 } from "./utils/group-mentors";
 export type * from "./types/instructor-groups.types";
+export type * from "./types/instructor-registration.types";
 
 export const GROUPS_MODULE = {
   key: "groups",

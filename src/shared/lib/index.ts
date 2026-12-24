@@ -11,6 +11,12 @@ export {
   setApiAccessTokenResolver,
 } from "./api-client";
 export { cn } from "./classnames";
-export { getMinimumDateTimeLocal, toDateTimeLocalValue } from "./date-time";
+export {
+  formatVietnamDateTime,
+  fromVietnamDateTimeLocal,
+  getMinimumDateTimeLocal,
+  toDateTimeLocalValue,
+  toVietnamDateTimeLocal,
+} from "./date-time";
 export { queryKeys } from "./query-keys";
 export { stackedTable } from "./stacked-table";

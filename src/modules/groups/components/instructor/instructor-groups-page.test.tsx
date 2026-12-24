@@ -43,6 +43,9 @@ function makeGroup(
     mentorId: null,
     mentorName: null,
     projectName: `Project ${overrides.id}`,
+    registeredInstructorCode: null,
+    registeredInstructorName: null,
+    registeredMe: false,
     researchDomain: null,
     term: "FA26",
     ...overrides,
@@ -92,8 +95,8 @@ vi.mock("../../hooks", () => ({
           {
             data: {
               courses: [
-                { availableGroups: 1, courseCode: "EXE101", maxGroups: mocks.maxGroups, myGroups: 1, otherGroups: 1, totalGroups: 3 },
-                { availableGroups: 0, courseCode: "EXE201", maxGroups: null, myGroups: 0, otherGroups: 0, totalGroups: 0 },
+                { availableGroups: 1, courseCode: "EXE101", maxGroups: mocks.maxGroups, myGroups: 1, otherGroups: 1, registeredGroups: 0, totalGroups: 3 },
+                { availableGroups: 0, courseCode: "EXE201", maxGroups: null, myGroups: 0, otherGroups: 0, registeredGroups: 0, totalGroups: 0 },
               ],
               groups: {
                 content: mocks.groups,
@@ -101,7 +104,7 @@ vi.mock("../../hooks", () => ({
                 page: 0,
                 totalElements: mocks.groups.length,
               },
-              summary: { availableGroups: 7, myGroups: 2, otherGroups: 3, totalGroups: 12 },
+              summary: { availableGroups: 7, myGroups: 2, otherGroups: 3, registeredGroups: 4, totalGroups: 12 },
             },
           },
         ],
@@ -251,7 +254,25 @@ describe("InstructorGroupsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Claim this group" }));
     fireEvent.click(screen.getByRole("button", { name: "Claim group" }));
 
-    await waitFor(() => expect(mocks.claim).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(mocks.claim).toHaveBeenCalledWith({ confirmRegistration: false, groupId: 1 }));
+  });
+
+  it("warns before claiming a group that registered another instructor", async () => {
+    mocks.claim.mockResolvedValue({});
+    mocks.groups = [
+      makeGroup({ id: 1, name: "Open Team", registeredInstructorCode: "ANTC4", registeredInstructorName: "An" }),
+      makeGroup({ id: 4, name: "Fan Team", registeredInstructorCode: "ME1", registeredInstructorName: "Me", registeredMe: true }),
+    ];
+    render(<InstructorGroupsPage />);
+
+    expect(screen.getByText("Registered you")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Claim this group" }));
+    expect(screen.getByText(/This group registered An \(ANTC4\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Claim group" }));
+    await waitFor(() => expect(mocks.claim).toHaveBeenCalledWith({ confirmRegistration: true, groupId: 1 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Registered me (4)" }));
+    expect(lastQuery()).toMatchObject({ assignment: "REGISTERED_ME" });
   });
 
   it("shows the quota and stops claims once it is reached", () => {

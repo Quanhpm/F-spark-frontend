@@ -91,6 +91,11 @@ export function InstructorGroupRow({
       </div>
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
         <MemberDots count={group.memberCount} />
+        {group.registeredInstructorCode && (
+          <span className={cn("shrink-0 font-semibold", group.registeredMe && "text-brand-primary")}>
+            {group.registeredMe ? "Registered you" : `Registered ${group.registeredInstructorCode}`}
+          </span>
+        )}
         {details.length > 0 && (
           <>
             <span aria-hidden="true">·</span>

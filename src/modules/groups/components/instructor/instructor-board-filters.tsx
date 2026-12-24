@@ -106,6 +106,7 @@ export function InstructorBoardFilters({
     { label: withCount("Available", summary?.availableGroups), value: "AVAILABLE" },
     { label: withCount("My groups", summary?.myGroups), value: "MINE" },
     { label: withCount("Other", summary?.otherGroups), value: "OTHER" },
+    { label: withCount("Registered me", summary?.registeredGroups), value: "REGISTERED_ME" },
     { label: withCount("All groups", summary?.totalGroups), value: "ALL" },
   ];
 
