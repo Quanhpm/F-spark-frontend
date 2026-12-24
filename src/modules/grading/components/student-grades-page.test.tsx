@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { GroupGradeMatrixDto } from "../types";
@@ -122,7 +122,7 @@ vi.mock("@/modules/projects/hooks", () => ({
 
 function expectNoScores() {
   const text = document.body.textContent ?? "";
-  for (const hidden of ["9.99", "8.88", "8.9", "7.77", "6.66", "5.55", "4.44", "33.33", "3.33", "Secret feedback", "My Total Grade", "Group grade"]) {
+  for (const hidden of ["9.99", "8.88", "8.9", "7.77", "6.66", "5.55", "4.44", "33.33", "3.33", "Secret feedback", "Private note", "My Total Grade", "Group grade"]) {
     expect(text).not.toContain(hidden);
   }
 }
@@ -140,5 +140,34 @@ describe("StudentGradesPage", () => {
     expect(screen.getByText("My contribution")).toBeInTheDocument();
     expect(screen.getAllByText("90%").length).toBeGreaterThan(0);
     expectNoScores();
+  });
+
+  it("shows who took part in a checkpoint, without the instructor's note", () => {
+    const score = matrix.members[0].milestoneScores[0];
+    const { unmount } = render(<StudentGradesPage />);
+    fireEvent.click(screen.getByText("View details"));
+    const section = () => within(screen.getByRole("region", { name: "Checkpoint attendance" }));
+    expect(section().getByText("Your instructor has not taken attendance yet.")).toBeInTheDocument();
+    unmount();
+
+    score.checkpointAttendance = {
+      markedAt: "2026-12-24T07:00:00Z",
+      markedBy: "Instructor One",
+      note: "Private note",
+      status: "LATE",
+    };
+    matrix.members.push({ ...matrix.members[0], milestoneScores: [{ ...score, checkpointAttendance: null }], studentCode: "SE2", studentId: 12, studentName: "Student Two" });
+    try {
+      render(<StudentGradesPage />);
+      fireEvent.click(screen.getByText("View details"));
+
+      const [mine, other] = section().getAllByRole("listitem");
+      expect(mine).toHaveTextContent("Student One (you)Late");
+      expect(other).toHaveTextContent("Student TwoNot marked");
+      expectNoScores();
+    } finally {
+      matrix.members.pop();
+      delete score.checkpointAttendance;
+    }
   });
 });

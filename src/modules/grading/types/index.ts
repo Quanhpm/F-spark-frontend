@@ -67,7 +67,7 @@ export type MemberMilestoneScore = {
   /** Points the instructor added after the contribution share, part of both scores; null for students. */
   adjustment: number | null;
   adjustmentReason: string | null;
-  /** Whether the member took part when this milestone was graded; null until marked, and always for students. */
+  /** Whether the member took part when this milestone was graded; null until marked. Students get it without the note. */
   checkpointAttendance?: CheckpointAttendance | null;
 };
 

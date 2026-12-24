@@ -5,9 +5,11 @@ import {
   LoadingState,
   ResponsiveDialog,
 } from "@/shared/components";
+import { ATTENDANCE_LABELS, ATTENDANCE_TONES } from "@/modules/mentoring";
 import type { CourseMilestoneDto } from "@/modules/milestones";
 
 import type { MemberRow, MilestoneColumn } from "../types";
+import { savedAttendance } from "./checkpoint-attendance";
 import { ContributionEditor } from "./contribution-editor";
 
 type StudentMilestoneDetailsDialogProps = {
@@ -72,6 +74,10 @@ export function StudentMilestoneDetailsDialog({
   const currentStudentScore = currentStudent?.milestoneScores.find(
     (score) => score.milestoneId === milestone.milestoneId,
   );
+  const attendance = members.map((member) => ({
+    member,
+    status: savedAttendance(member, milestone.milestoneId)?.status ?? null,
+  }));
   const readOnlyReason = studentReadOnly
     ? `Term ${term} has ended — contributions are read-only.`
     : milestone.graded
@@ -182,6 +188,30 @@ export function StudentMilestoneDetailsDialog({
                 : "This milestone has not been graded yet."}
             </p>
           </div>
+
+          <section
+            aria-label="Checkpoint attendance"
+            className="grid gap-2 rounded-2xl border border-border bg-surface p-4"
+          >
+            <h3 className="m-0 text-sm font-bold text-foreground">Checkpoint attendance</h3>
+            {attendance.some(({ status }) => status) ? (
+              <ul className="m-0 list-none divide-y divide-border/60 p-0">
+                {attendance.map(({ member, status }) => (
+                  <li className="flex items-center justify-between gap-3 py-2 text-sm" key={member.studentId}>
+                    <span className="min-w-0 break-words font-semibold text-foreground">
+                      {member.studentName}
+                      {member.studentId === currentStudentId && <span className="font-normal text-muted"> (you)</span>}
+                    </span>
+                    <Badge className="shrink-0" size="sm" tone={status ? ATTENDANCE_TONES[status] : "neutral"}>
+                      {status ? ATTENDANCE_LABELS[status] : "Not marked"}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-sm text-muted">Your instructor has not taken attendance yet.</p>
+            )}
+          </section>
         </section>
 
         <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 min-[900px]:max-h-[calc(100dvh-11rem)] min-[900px]:overflow-y-auto min-[761px]:p-5">

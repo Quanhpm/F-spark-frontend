@@ -83,7 +83,7 @@ export function CheckpointAttendanceSection({
       </div>
       {!readOnly && (
         <p className="m-0 -mt-2 text-xs text-muted">
-          Who took part on grading day. It does not change any score, and students do not see it.
+          Who took part on grading day. It does not change any score. The group sees it, but not your notes.
         </p>
       )}
       <ul className="m-0 list-none divide-y divide-border/60 p-0">
@@ -115,7 +115,7 @@ export function CheckpointAttendanceSection({
                 onChange={(event) =>
                   onDraftsChange({ ...drafts, [member.studentId]: { ...entry, note: event.target.value } })
                 }
-                placeholder="Optional note"
+                placeholder="Optional note (students do not see it)"
                 shellClassName="!h-10"
                 value={entry.note}
               />
