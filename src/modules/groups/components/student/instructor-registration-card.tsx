@@ -53,7 +53,7 @@ export function InstructorRegistrationCard({ groupId }: { groupId: number }) {
             ? `Optional. The leader can register one instructor for the group${closesAt ? ` until ${formatVietnamDateTime(closesAt)} (Vietnam time)` : ""}.`
             : "The registration can no longer be changed."
         }
-        title="Checkpoint instructor"
+        title="Group's preferred instructor"
       />
       <CardContent className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
