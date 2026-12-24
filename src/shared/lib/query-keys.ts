@@ -64,6 +64,14 @@ export const queryKeys = {
       [...queryKeys.groups.all, "instructor", "board", filters ?? {}] as const,
     recruitmentRoles: () =>
       [...queryKeys.groups.all, "recruitment-roles"] as const,
+    membershipLocks: () =>
+      [...queryKeys.groups.all, "membership-locks"] as const,
+    myMoveRequests: () =>
+      [...queryKeys.groups.all, "move-requests", "me"] as const,
+    moveRequestInbox: () =>
+      [...queryKeys.groups.all, "move-requests", "inbox"] as const,
+    moveTargets: (filters?: QueryFilters) =>
+      [...queryKeys.groups.all, "move-requests", "targets", filters ?? {}] as const,
   },
   students: {
     all: ["students"] as const,

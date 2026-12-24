@@ -274,7 +274,7 @@ export function JoinRequestPanel({
         {availability.kind === "full"
           ? `This group already has ${MAX_GROUP_MEMBERS} members and cannot take new requests.`
           : availability.kind === "closed"
-            ? "This group has locked membership and is not accepting join requests."
+            ? "The department locked this group. To join it, send a request from My Groups."
             : "This term is closed, so join requests are turned off."}
       </p>
     );

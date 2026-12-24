@@ -41,6 +41,7 @@ import type {
   InstructorGroupAssignmentFilter,
   InstructorGroupBoardItemDto,
 } from "../../types/instructor-groups.types";
+import { MoveRequestInbox } from "../move-request-inbox";
 import { ConfirmDialog } from "../student/confirm-dialog";
 import { InstructorBoardFilters } from "./instructor-board-filters";
 import {
@@ -478,6 +479,8 @@ export function InstructorGroupsPage() {
           Refresh
         </Button>
       </header>
+
+      <MoveRequestInbox />
 
       {quotas.length > 0 && (
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted">

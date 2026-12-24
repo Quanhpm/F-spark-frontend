@@ -11,6 +11,8 @@ import {
   FileImage,
   GraduationCap,
   Loader2,
+  Lock,
+  LockOpen,
   Pencil,
   Search,
   Trash2,
@@ -31,7 +33,9 @@ import {
   useAdminGroups,
   useDeleteAdminGroup,
   useGroup,
+  useMembershipLocks,
   useRemoveMember,
+  useSetMembershipLockException,
   useTransferLeadership,
   useUnassignGroupInstructor,
   useUnassignGroupMentor,
@@ -52,6 +56,7 @@ import type { UserRole } from "@/shared/types";
 
 import { useAdminUsers } from "../hooks/use-admin-users";
 import type { AdminUserSummaryDto } from "../types";
+import { MembershipLockCard } from "./membership-lock-card";
 
 const PEOPLE_SEARCH_PAGE_SIZE = 20;
 const GROUP_PAGE_SIZE = 10;
@@ -965,6 +970,13 @@ export function AdminGroupInstructorPage() {
   const unassignInstructorMutation = useUnassignGroupInstructor();
   const unassignMentorMutation = useUnassignGroupMentor();
   const deleteGroupMutation = useDeleteAdminGroup();
+  const exceptionMutation = useSetMembershipLockException();
+  const locksQuery = useMembershipLocks();
+  const lockedCourses = new Set(
+    (locksQuery.data?.data ?? [])
+      .filter((lock) => lock.locked)
+      .map((lock) => `${lock.term} ${lock.courseCode}`.toUpperCase()),
+  );
   const groupsPage = groupsQuery.data?.data;
   const groups = groupsPage?.content ?? [];
   const groupTotalPages = groupsPage?.totalPages ?? 0;
@@ -1104,6 +1116,24 @@ export function AdminGroupInstructorPage() {
     }
   }
 
+  async function handleException(groupId: number, open: boolean) {
+    setRowFeedback((current) => ({ ...current, [groupId]: undefined }));
+    try {
+      await exceptionMutation.mutateAsync({ groupId, open });
+      setFeedback(groupId, {
+        message: open
+          ? "This group is open: its students can join, invite, leave and remove members."
+          : "This group is locked again.",
+        tone: "success",
+      });
+    } catch (mutationError) {
+      setFeedback(groupId, {
+        message: getMutationErrorMessage(mutationError),
+        tone: "error",
+      });
+    }
+  }
+
   async function handleConfirmUnassign() {
     if (!pendingUnassignment) return;
 
@@ -1166,6 +1196,8 @@ export function AdminGroupInstructorPage() {
         eyebrow="Admin"
         title="Assign instructors & mentors"
       />
+
+      <MembershipLockCard />
 
       <Card>
         <CardContent className="grid gap-4">
@@ -1243,6 +1275,9 @@ export function AdminGroupInstructorPage() {
                 Boolean(selectedInstructorId) &&
                 Number(selectedInstructorId) === currentInstructorAccountId;
               const isCurrentRowPending = assigningGroupId === group.id;
+              const isCourseLocked = lockedCourses.has(
+                `${group.term} ${group.courseCode}`.toUpperCase(),
+              );
               const feedback = rowFeedback[group.id];
               const blockedReason =
                 group.status !== "ACTIVE"
@@ -1291,6 +1326,11 @@ export function AdminGroupInstructorPage() {
                           {group.memberCount === 0 && (
                             <Badge tone="warning">Empty group</Badge>
                           )}
+                          {isCourseLocked && (
+                            <Badge tone={group.isLock ? "neutral" : "brand"}>
+                              {group.isLock ? "Locked" : "Lock exception"}
+                            </Badge>
+                          )}
                         </div>
                       </div>
 
@@ -1320,6 +1360,18 @@ export function AdminGroupInstructorPage() {
                           >
                             Meeting evidence
                           </Button>
+                          {isCourseLocked && (
+                            <Button
+                              className="max-[620px]:w-full"
+                              disabled={exceptionMutation.isPending}
+                              icon={group.isLock ? <LockOpen size={15} /> : <Lock size={15} />}
+                              onClick={() => void handleException(group.id, group.isLock)}
+                              size="sm"
+                              variant="secondary"
+                            >
+                              {group.isLock ? "Open this group" : "Lock again"}
+                            </Button>
+                          )}
                         </div>
                         <Button
                           className="max-[620px]:w-full"

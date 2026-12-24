@@ -85,6 +85,8 @@ vi.mock("@/modules/mentoring", () => ({
   useGroupMeetings: () => ({ data: { data: [] }, isError: false, isLoading: false }),
 }));
 
+vi.mock("../move-request-inbox", () => ({ MoveRequestInbox: () => <p>Move requests</p> }));
+
 vi.mock("../../hooks", () => ({
   useClaimInstructorGroup: () => ({ isPending: false, mutateAsync: mocks.claim }),
   useInstructorGroupBoard: (query: Record<string, unknown>) => {

@@ -9,6 +9,7 @@ export {
 } from "./utils/group-mentors";
 export type * from "./types/instructor-groups.types";
 export type * from "./types/instructor-registration.types";
+export type * from "./types/membership.types";
 
 export const GROUPS_MODULE = {
   key: "groups",

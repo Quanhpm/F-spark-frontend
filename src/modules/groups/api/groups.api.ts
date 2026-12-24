@@ -20,7 +20,6 @@ import type {
   RecruitmentRoleDto,
   TransferLeaderRequest,
   UpdateGroupCriteriaRequest,
-  UpdateGroupLockRequest,
   UpdateGroupRequest,
 } from "../types";
 
@@ -106,16 +105,6 @@ export function getMentorGroups() {
 export function listRecruitmentRoles() {
   return apiGet<ApiResponse<RecruitmentRoleDto[]>>(
     "/api/group-recruitment-roles",
-  );
-}
-
-export function updateGroupLock(
-  groupId: number,
-  payload: UpdateGroupLockRequest,
-) {
-  return apiPatch<ApiResponse<GroupDetailDto>>(
-    `/api/groups/${groupId}/lock`,
-    payload,
   );
 }
 

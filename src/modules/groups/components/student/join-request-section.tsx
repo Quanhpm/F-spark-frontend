@@ -121,7 +121,7 @@ export function JoinRequestSection({
           readOnly
             ? "This term has ended. Join requests are read-only."
             : isMembershipLocked
-            ? "Membership is locked. Unlock the group before approving requests."
+            ? "The department locked the groups, so these requests can only be rejected."
             : "Approve or reject students asking to join your group."
         }
         title="Join Requests"

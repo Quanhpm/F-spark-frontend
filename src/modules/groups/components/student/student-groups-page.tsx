@@ -38,9 +38,11 @@ import {
   useMyGroups,
   useMyInvitations,
   useMyJoinRequests,
+  useMyMoveRequests,
   useRecruitmentRoles,
 } from "../../hooks";
 import { resolveActiveGroup, useActiveGroupStore } from "../../stores";
+import { DISCOVER_COURSE_CODES } from "../../types";
 import type {
   DiscoverCourseCode,
   GroupJoinRequestDto,
@@ -56,6 +58,7 @@ import { GroupDetailModal } from "./group-detail-modal";
 import { GroupFormModal } from "./group-form-modal";
 import { InvitationList } from "./invitation-list";
 import { MyJoinRequestsSection } from "./join-request-section";
+import { MyMoveRequests } from "./my-move-requests";
 
 type ConfirmAction = {
   confirmLabel: string;
@@ -136,6 +139,10 @@ export function StudentGroupsPage({
     isFetchingNextPage,
   } = discoverGroupsQuery;
   const myJoinRequestsQuery = useMyJoinRequests();
+  // Nobody can create a group once every course is locked.
+  const canCreateGroup =
+    (useMyMoveRequests().data?.data.lockedCourses.length ?? 0) <
+    DISCOVER_COURSE_CODES.length;
   const createGroupMutation = useCreateGroup();
   const createJoinRequestMutation = useCreateJoinRequest();
   const cancelJoinRequestMutation = useCancelJoinRequest();
@@ -449,22 +456,33 @@ export function StudentGroupsPage({
           <div className="grid gap-6">
             <PageHeader
               actions={
-                <Button
-                  icon={<Plus size={16} />}
-                  onClick={() => setIsCreateOpen(true)}
-                >
-                  Create group
-                </Button>
+                canCreateGroup ? (
+                  <Button
+                    icon={<Plus size={16} />}
+                    onClick={() => setIsCreateOpen(true)}
+                  >
+                    Create group
+                  </Button>
+                ) : undefined
               }
-              description="Create a group or discover an active group to join."
+              description={
+                canCreateGroup
+                  ? "Create a group or discover an active group to join."
+                  : "The department locked the groups. Send a request to join one."
+              }
               eyebrow="Student"
               title="My Group Workspace"
             />
             <EmptyState
-              description="Create your own group or browse recruiting groups to send a join request."
+              description={
+                canCreateGroup
+                  ? "Create your own group or browse recruiting groups to send a join request."
+                  : "Ask to join a group below."
+              }
               icon={<Users size={22} />}
               title="You do not have a group yet"
             />
+            <MyMoveRequests />
           </div>
         ) : activeGroupQuery.isLoading ? (
           <LoadingState title="Loading group workspace" />
@@ -494,13 +512,15 @@ export function StudentGroupsPage({
                 Find a group with open spots and ask to join, or start your own.
               </p>
             </div>
-            <Button
-              className="shrink-0"
-              icon={<Plus size={16} />}
-              onClick={() => setIsCreateOpen(true)}
-            >
-              Create group
-            </Button>
+            {canCreateGroup && (
+              <Button
+                className="shrink-0"
+                icon={<Plus size={16} />}
+                onClick={() => setIsCreateOpen(true)}
+              >
+                Create group
+              </Button>
+            )}
           </header>
 
           <Card className="grid gap-2 p-3">

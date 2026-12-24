@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   cancelJoinRequest: vi.fn(),
   compactLayout: false,
   discoverQueries: [] as Array<Record<string, unknown>>,
+  lockedCourses: [] as Array<{ courseCode: string; currentGroupId: null; term: string }>,
   pendingRequest: {
     courseCode: "EXE101",
     createdAt: "2026-10-20T01:00:00Z",
@@ -67,6 +68,7 @@ vi.mock("../../hooks", () => ({
   useMyGroups: () => ({ data: { data: [] }, isLoading: false }),
   useMyInvitations: () => ({ data: { data: [] }, isLoading: false }),
   useMyJoinRequests: () => ({ data: { data: [mocks.pendingRequest] } }),
+  useMyMoveRequests: () => ({ data: { data: { lockedCourses: mocks.lockedCourses, requests: [] } } }),
   useRecruitmentRoles: () => ({ data: { data: [] }, isError: false }),
 }));
 
@@ -124,6 +126,7 @@ vi.mock("./group-detail-modal", () => ({
 }));
 
 vi.mock("./group-form-modal", () => ({ GroupFormModal: () => null }));
+vi.mock("./my-move-requests", () => ({ MyMoveRequests: () => <p>Move requests</p> }));
 vi.mock("./invitation-list", () => ({ InvitationList: () => null }));
 vi.mock("./join-request-section", () => ({ MyJoinRequestsSection: () => null }));
 
@@ -245,5 +248,28 @@ describe("StudentGroupsPage discovery filters", () => {
 
     expect(lastQuery()).toMatchObject({ courseCode: "EXE101" });
     expect(screen.getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
+  });
+});
+
+describe("StudentGroupsPage while the department locks groups", () => {
+  beforeEach(() => {
+    mocks.lockedCourses = [];
+    installMatchMedia();
+  });
+
+  it("offers a move request instead of creating a group once every course is locked", () => {
+    mocks.lockedCourses = [{ courseCode: "EXE101", currentGroupId: null, term: "FA26" }];
+    const { rerender } = render(<StudentGroupsPage />);
+    expect(screen.getByRole("button", { name: "Create group" })).toBeInTheDocument();
+    expect(screen.getByText("Move requests")).toBeInTheDocument();
+
+    mocks.lockedCourses = [
+      ...mocks.lockedCourses,
+      { courseCode: "EXE201", currentGroupId: null, term: "FA26" },
+    ];
+    rerender(<StudentGroupsPage />);
+    expect(screen.queryByRole("button", { name: "Create group" })).not.toBeInTheDocument();
+    expect(screen.getByText("Move requests")).toBeInTheDocument();
+    mocks.lockedCourses = [];
   });
 });

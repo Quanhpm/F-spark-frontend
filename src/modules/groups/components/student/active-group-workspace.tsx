@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, LogOut, Pencil, Unlock, UserPlus } from "lucide-react";
+import { Lock, LogOut, Pencil, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -20,7 +20,6 @@ import {
   useRemoveMember,
   useTransferLeadership,
   useUpdateGroup,
-  useUpdateGroupLock,
 } from "../../hooks";
 import type {
   GroupDetailDto,
@@ -29,11 +28,13 @@ import type {
 import { formatGroupMentorContacts } from "../../utils/group-mentors";
 import { ConfirmDialog } from "./confirm-dialog";
 import { GroupFormModal } from "./group-form-modal";
+import { MoveRequestInbox } from "../move-request-inbox";
 import { InstructorRegistrationCard } from "./instructor-registration-card";
 import { InvitationList } from "./invitation-list";
 import { JoinRequestSection } from "./join-request-section";
 import { MeetingBookingSection } from "./meeting-booking-section";
 import { MemberList } from "./member-list";
+import { MyMoveRequests } from "./my-move-requests";
 import { RecruitmentNeeds } from "../recruitment-needs";
 
 type ConfirmAction = {
@@ -91,14 +92,12 @@ export function ActiveGroupWorkspace({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [localError, setLocalError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
   const updateGroupMutation = useUpdateGroup();
   const cancelInvitationMutation = useCancelInvitation();
   const leaveGroupMutation = useLeaveGroup();
   const removeMemberMutation = useRemoveMember();
   const transferLeadershipMutation = useTransferLeadership();
-  const updateGroupLockMutation = useUpdateGroupLock();
   const invitationsQuery = useGroupInvitations(group.id);
 
   const invitations = invitationsQuery.data?.data ?? [];
@@ -107,7 +106,6 @@ export function ActiveGroupWorkspace({
 
   function requestLeaveGroup() {
     setLocalError("");
-    setSuccessMessage("");
 
     if (isLeader && group.members.length > 1) {
       setLocalError("Transfer leadership before leaving this group.");
@@ -125,12 +123,6 @@ export function ActiveGroupWorkspace({
 
   function requestRemoveMember(member: GroupMemberDto) {
     setLocalError("");
-    setSuccessMessage("");
-
-    if (group.isLock) {
-      setLocalError("Unlock group membership before removing members.");
-      return;
-    }
 
     setConfirmAction({
       confirmLabel: "Remove member",
@@ -158,32 +150,6 @@ export function ActiveGroupWorkspace({
     });
   }
 
-  function requestToggleGroupLock() {
-    const isLock = !group.isLock;
-
-    setLocalError("");
-    setSuccessMessage("");
-    setConfirmAction({
-      confirmLabel: isLock ? "Lock group" : "Unlock group",
-      description: isLock
-        ? "Lock membership? Students will no longer be able to join, and member changes will be disabled."
-        : "Unlock membership so students can join and members can be managed again?",
-      onConfirm: async () => {
-        await updateGroupLockMutation.mutateAsync({
-          groupId: group.id,
-          payload: { isLock },
-        });
-        setSuccessMessage(
-          isLock
-            ? "Group membership is now locked."
-            : "Group membership is now unlocked.",
-        );
-      },
-      title: isLock ? "Lock group membership" : "Unlock group membership",
-      tone: isLock ? "danger" : "default",
-    });
-  }
-
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader
@@ -199,31 +165,27 @@ export function ActiveGroupWorkspace({
                   >
                     Edit group
                   </Button>
-                  <Button
-                    icon={<UserPlus size={16} />}
-                    disabled={group.isLock}
-                    onClick={() =>
-                      router.push(`/student/groups/invite?groupId=${group.id}`)
-                    }
-                  >
-                    Invite member
-                  </Button>
-                  <Button
-                    icon={group.isLock ? <Unlock size={16} /> : <Lock size={16} />}
-                    onClick={requestToggleGroupLock}
-                    variant={group.isLock ? "secondary" : "danger"}
-                  >
-                    {group.isLock ? "Unlock group" : "Lock group"}
-                  </Button>
+                  {!group.isLock && (
+                    <Button
+                      icon={<UserPlus size={16} />}
+                      onClick={() =>
+                        router.push(`/student/groups/invite?groupId=${group.id}`)
+                      }
+                    >
+                      Invite member
+                    </Button>
+                  )}
                 </>
               )}
-              <Button
-                icon={<LogOut size={16} />}
-                onClick={requestLeaveGroup}
-                variant="danger"
-              >
-                Leave group
-              </Button>
+              {!group.isLock && (
+                <Button
+                  icon={<LogOut size={16} />}
+                  onClick={requestLeaveGroup}
+                  variant="danger"
+                >
+                  Leave group
+                </Button>
+              )}
             </div>
           </div> : undefined
         }
@@ -243,18 +205,21 @@ export function ActiveGroupWorkspace({
           {localError}
         </p>
       )}
-      {successMessage && (
-        <p className="m-0 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
-          {successMessage}
+      {group.isLock && !isReadOnly && (
+        <p className="m-0 flex items-start gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">
+          <Lock aria-hidden="true" className="mt-0.5 shrink-0 text-muted" size={16} />
+          Locked by the department: members can no longer be invited or removed, or leave on their own.
         </p>
       )}
+
+      <MoveRequestInbox />
 
       <Card>
         <CardHeader
           actions={
             <div className="flex flex-wrap justify-end gap-2">
               <Badge tone={group.isLock ? "neutral" : "success"}>
-                {isReadOnly ? `Ended · ${group.term}` : group.isLock ? "Closed" : "Recruiting"}
+                {isReadOnly ? `Ended · ${group.term}` : group.isLock ? "Locked" : "Recruiting"}
               </Badge>
             </div>
           }
@@ -294,6 +259,8 @@ export function ActiveGroupWorkspace({
           </div>
         </CardContent>
       </Card>
+
+      <MyMoveRequests />
 
       <InstructorRegistrationCard groupId={group.id} />
 

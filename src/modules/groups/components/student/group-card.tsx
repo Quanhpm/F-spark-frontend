@@ -113,7 +113,7 @@ export function GroupCard({
           </>
         ) : group.isLock ? (
           <p className="m-0 self-center text-sm text-muted">
-            Membership is locked.
+            Locked by the department.
           </p>
         ) : (
           onRequestJoin && (

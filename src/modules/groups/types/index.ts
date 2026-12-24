@@ -63,10 +63,6 @@ export type RecruitmentRoleDto = {
   displayNameEn: string;
 };
 
-export type UpdateGroupLockRequest = {
-  isLock: boolean;
-};
-
 export type GroupSummaryDto = {
   id: number;
   term: string;

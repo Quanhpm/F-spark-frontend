@@ -2569,15 +2569,19 @@ sach group con quota de frontend khong tu loc hoac tu tinh quota.
 | Method | Path | Query / payload | Muc dich |
 |--------|------|-----------------|----------|
 | GET | `/api/group-recruitment-roles` | — | Catalog role tuyen thanh vien |
-| PATCH | `/api/groups/{groupId}/lock` | `{ isLock: boolean }` | Khoa/mo khoa membership |
+| GET / PUT | `/api/admin/membership-locks` | PUT `{ term, courseCode, locked }` | Admin khoa/mo thanh vien nhom cua ca mon |
+| PUT | `/api/admin/groups/{groupId}/membership-lock-exception` | `{ open: boolean }` | Admin mo rieng mot nhom khi mon dang khoa |
+| GET / POST | `/api/group-move-requests/me`, `/targets`, `/api/group-move-requests` | POST `{ targetGroupId, reason }` | SV xem, tim nhom, tao request chuyen nhom |
+| DELETE | `/api/group-move-requests/{requestId}` | — | SV huy request |
+| GET | `/api/group-move-requests/inbox` | — | Request cho leader / instructor duyet |
+| POST | `/api/group-move-requests/{requestId}/approve`, `/reject` | `{ shares: [{ milestoneId, contributionPercent }] }`, `{ reason? }` | Dong y / tu choi |
 | PATCH | `/api/groups/{groupId}/mentor/meetings/{meetingId}/cancel` | `{ reason: string }` | Mentor huy meeting cua group, bat buoc kem ly do |
 | GET | `/api/groups/instructor/me` | `term?`, `courseCode?` | Cac group duoc gan cho instructor |
 | PATCH | `/api/groups/{groupId}/instructor` | `{ instructorId }` | Gan instructor cho group |
 
 `RecruitmentRoleDto` co `code`, `category`, `displayNameVi`, `displayNameEn`.
 `GroupSummaryDto` da co `instructorId`, `instructorCode`, `instructorName`,
-`isLock` va `recruitmentNeeds`. `AssignInstructorRequest.instructorId` va
-`UpdateGroupLockRequest.isLock` deu bat buoc.
+`isLock` (admin khoa) va `recruitmentNeeds`. `AssignInstructorRequest.instructorId` bat buoc.
 
 ### 17. Admin Dashboard Overview
 

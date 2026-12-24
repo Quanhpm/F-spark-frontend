@@ -35,7 +35,7 @@ export function MemberList({
       <CardHeader
         description={
           isMembershipLocked
-            ? "Membership is locked. Unlock the group before removing members."
+            ? "Membership is locked, so members cannot be removed."
             : "Current members and leader actions."
         }
         title="Members"
@@ -86,15 +86,16 @@ export function MemberList({
                       >
                         Make leader
                       </Button>
-                      <Button
-                        disabled={isMembershipLocked}
-                        icon={<Trash2 size={16} />}
-                        onClick={() => onRemoveMember(member)}
-                        size="sm"
-                        variant="danger"
-                      >
-                        Remove
-                      </Button>
+                      {!isMembershipLocked && (
+                        <Button
+                          icon={<Trash2 size={16} />}
+                          onClick={() => onRemoveMember(member)}
+                          size="sm"
+                          variant="danger"
+                        >
+                          Remove
+                        </Button>
+                      )}
                     </div>
                   )}
                 </article>
