@@ -20,6 +20,9 @@ import { cn } from "@/shared/lib";
 import { Download, Edit3, Eye, CheckCircle, AlertCircle, FileText } from "lucide-react";
 import { useArchivedGradeTerms, useExportGrades, useGradeGroup, useGroupGradeMatrix, useReopenContributions } from "../hooks";
 import { formatModeration } from "./grade-moderation-card";
+import { formatMatrixScore, parseAdjustment } from "./member-score";
+import { MemberScoreRow, type AdjustmentDraft } from "./member-score-row";
+import type { GroupGradeMatrixDto } from "../types";
 import { useInstructorMilestoneDashboard } from "@/modules/dashboards";
 import type { DashboardMilestoneStatusDto } from "@/modules/dashboards";
 import { useInstructorGroups } from "@/modules/groups";
@@ -33,6 +36,22 @@ type GradeModalProps = {
   /** Closed terms: grades can be viewed but not changed. */
   readOnly?: boolean;
 };
+
+const emptyDraft: AdjustmentDraft = { points: "", reason: "" };
+
+function savedDrafts(matrix: GroupGradeMatrixDto | undefined, milestoneId: number) {
+  const drafts: Record<number, AdjustmentDraft> = {};
+  matrix?.members.forEach((member) => {
+    const saved = member.milestoneScores.find((item) => item.milestoneId === milestoneId);
+    if (saved?.adjustment) {
+      drafts[member.studentId] = {
+        points: `${saved.adjustment > 0 ? "+" : ""}${saved.adjustment}`,
+        reason: saved.adjustmentReason ?? "",
+      };
+    }
+  });
+  return drafts;
+}
 
 function GradeModal({
   groupId,
@@ -65,6 +84,7 @@ function GradeModal({
     column?.groupGrade ? String(column.groupGrade.score) : "",
   );
   const [feedback, setFeedback] = useState<string>(() => column?.groupGrade?.feedback ?? "");
+  const [drafts, setDrafts] = useState(() => savedDrafts(matrix, milestoneId));
 
   // Update form when data loads
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -76,7 +96,8 @@ function GradeModal({
       setScore("");
       setFeedback("");
     }
-  }, [column]);
+    setDrafts(savedDrafts(matrix, milestoneId));
+  }, [column, matrix, milestoneId]);
 
   const gradeMutation = useGradeGroup(milestoneId, groupId);
   const reopenMutation = useReopenContributions(milestoneId, groupId);
@@ -108,12 +129,34 @@ function GradeModal({
         ? `Score must be between 0 and ${maxScore}`
         : undefined;
 
+  // Only what changed is sent; the server keeps the other members' adjustments.
+  const saved = savedDrafts(matrix, milestoneId);
+  const memberAdjustments = (matrix?.members ?? []).flatMap((member) => {
+    const draft = drafts[member.studentId] ?? emptyDraft;
+    const before = saved[member.studentId] ?? emptyDraft;
+    const adjustment = parseAdjustment(draft.points, maxScore);
+    const reason = draft.reason.trim();
+    const unchanged =
+      adjustment === parseAdjustment(before.points, maxScore) && (adjustment === 0 || reason === before.reason);
+    return unchanged ? [] : [{ adjustment, reason, studentId: member.studentId }];
+  });
+  const adjustmentError = memberAdjustments.some(
+    (item) => item.adjustment === null || (item.adjustment !== 0 && !item.reason),
+  );
+
   const submitGrade = async () => {
-    if (parsedScore === null) return;
+    if (parsedScore === null || adjustmentError) return;
     try {
       await gradeMutation.mutateAsync({
         score: parsedScore,
         feedback: feedback.trim() || undefined,
+        memberAdjustments: memberAdjustments.length
+          ? memberAdjustments.map((item) => ({
+              adjustment: item.adjustment ?? 0,
+              reason: item.adjustment ? item.reason : undefined,
+              studentId: item.studentId,
+            }))
+          : undefined,
       });
       toast.success("Grade submitted successfully.");
       onClose();
@@ -153,7 +196,7 @@ function GradeModal({
           </Button>
           {!readOnly && (
             <Button
-              disabled={gradeMutation.isPending || !canGrade || Boolean(scoreError)}
+              disabled={gradeMutation.isPending || !canGrade || Boolean(scoreError) || adjustmentError}
               form={formId}
               type="submit"
             >
@@ -175,48 +218,27 @@ function GradeModal({
           <form className="grid gap-6" id={formId} onSubmit={handleSubmit}>
             <div className="grid gap-4 rounded-xl border border-border bg-background p-4">
               <h4 className="m-0 text-sm font-bold text-foreground">Group Members &amp; Contributions</h4>
+              {canGrade && (
+                <p className="m-0 -mt-2 text-xs text-muted">
+                  Use Adjust to add or take points from one member. It is applied last and only instructors and admins see it.
+                </p>
+              )}
               <div className="divide-y divide-border/60">
-                {matrix?.members.map((member) => {
-                  const mScore = member.milestoneScores.find((ms) => ms.milestoneId === milestoneId);
-                  const hasContribution =
-                    typeof mScore?.contributionPercent === "number" &&
-                    Number.isFinite(mScore.contributionPercent);
-                  const decision = mScore?.agreementDecision;
-                  return (
-                    <div className="py-2.5 flex items-center justify-between text-sm" key={member.studentId}>
-                      <div>
-                        <span className="font-bold text-foreground">{member.studentName}</span>
-                        <span className="text-xs text-muted ml-2 font-mono">{member.studentCode}</span>
-                        {(matrix?.attendanceWeight ?? 0) > 0 && (
-                          <span className="block text-xs text-muted">
-                            Constructivism ({member.fapClassCode ?? "no FAP class"}):{" "}
-                            {member.attendanceScore !== null ? `${member.attendanceScore}/10` : "not graded yet"}
-                          </span>
-                        )}
-                        {typeof mScore?.moderatedScore === "number" && (
-                          <span className="block text-xs text-muted">
-                            Before moderation {formatMatrixScore(mScore.calculatedScore)} · after{" "}
-                            <strong className="text-foreground">{formatMatrixScore(mScore.moderatedScore)}</strong>
-                          </span>
-                        )}
-                      </div>
-                      <Badge tone={hasContribution ? "brand" : "neutral"} size="sm">
-                        {hasContribution
-                          ? `${mScore.contributionPercent}%`
-                          : "Not submitted"}
-                      </Badge>
-                      <Badge tone={decision === "AGREE" ? "success" : decision === "REQUEST_CHANGES" ? "danger" : "neutral"} size="sm">
-                        {decision === "AGREE"
-                          ? "Agreed"
-                          : decision === "REQUEST_CHANGES"
-                            ? "Changes requested"
-                            : column?.graded
-                              ? "No objection"
-                              : "Pending"}
-                      </Badge>
-                    </div>
-                  );
-                })}
+                {matrix?.members.map((member) => (
+                  <MemberScoreRow
+                    attendanceWeight={matrix.attendanceWeight}
+                    draft={drafts[member.studentId] ?? emptyDraft}
+                    editable={canGrade}
+                    graded={column?.graded ?? false}
+                    groupScore={scoreError ? null : parsedScore}
+                    key={member.studentId}
+                    maxScore={maxScore}
+                    member={member}
+                    milestoneScore={member.milestoneScores.find((item) => item.milestoneId === milestoneId)}
+                    moderation={isModerated ? matrix.moderation : null}
+                    onDraftChange={(draft) => setDrafts((current) => ({ ...current, [member.studentId]: draft }))}
+                  />
+                ))}
               </div>
             </div>
 
@@ -403,15 +425,6 @@ function buildCourseOptions(courses: string[]) {
   });
 
   return Array.from(values);
-}
-
-function formatMatrixScore(value: number | null | undefined) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-
-  return new Intl.NumberFormat("en", {
-    maximumFractionDigits: 4,
-    minimumFractionDigits: 0,
-  }).format(value);
 }
 
 /**

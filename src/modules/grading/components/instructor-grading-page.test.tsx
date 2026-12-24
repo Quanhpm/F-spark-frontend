@@ -195,6 +195,70 @@ describe("InstructorGradingPage", () => {
     await waitFor(() => expect(mocks.graded).toEqual([{ feedback: undefined, score: 8 }]));
   });
 
+  it("adjusts one member after the contribution share, only with a reason", async () => {
+    const quiet = member(2, "Quiet", "AGREE");
+    mocks.openColumn = { groupGrade: { feedback: null, score: 8 } };
+    mocks.members = [
+      member(1, "Leader", "AGREE"),
+      { ...quiet, milestoneScores: [{ ...quiet.milestoneScores[0], contributionPercent: 80 }] },
+    ];
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+    const save = screen.getByRole("button", { name: "Save Grade" });
+    const points = screen.getByLabelText("Adjustment for Quiet");
+    expect(screen.getByText("6.4")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Reason for Quiet")).not.toBeInTheDocument();
+
+    fireEvent.change(points, { target: { value: "0.125" } });
+    expect(screen.getByText(/up to 2 decimals/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    fireEvent.change(points, { target: { value: "+0,5" } });
+    expect(screen.getByText("6.9")).toBeInTheDocument();
+    expect(screen.getByText("Reason is required")).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Reason for Quiet"), { target: { value: " Led the demo " } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mocks.graded).toEqual([
+        { feedback: undefined, memberAdjustments: [{ adjustment: 0.5, reason: "Led the demo", studentId: 2 }], score: 8 },
+      ]),
+    );
+  });
+
+  it("shows saved adjustments and removes one that is cleared", async () => {
+    const leader = member(1, "Leader", "AGREE");
+    mocks.members = [
+      { ...leader, milestoneScores: [{ ...leader.milestoneScores[0], adjustment: -1.5, adjustmentReason: "Missed reviews" }] },
+    ];
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+    expect(screen.getByLabelText("Adjustment for Leader")).toHaveValue("-1.5");
+    expect(screen.getByLabelText("Reason for Leader")).toHaveValue("Missed reviews");
+    expect(screen.getByText("8.5")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Adjustment for Leader"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+    await waitFor(() =>
+      expect(mocks.graded).toEqual([
+        { feedback: undefined, memberAdjustments: [{ adjustment: 0, reason: undefined, studentId: 1 }], score: 10 },
+      ]),
+    );
+  });
+
+  it("only shows the adjustment once the term is closed", () => {
+    const leader = member(1, "Leader", "AGREE");
+    mocks.closed = true;
+    mocks.members = [
+      { ...leader, milestoneScores: [{ ...leader.milestoneScores[0], adjustment: -1.5, adjustmentReason: "Missed reviews" }] },
+    ];
+    render(<InstructorGradingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(screen.getByText("Adjusted by -1.5: Missed reviews")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Adjustment for Leader")).not.toBeInTheDocument();
+  });
+
   it("blocks grading while a member's request for changes is open", () => {
     mocks.openColumn = { ...ungradedPending, contributionAgreementStatus: "CHANGES_REQUESTED", approvedCount: 0 };
     render(<InstructorGradingPage />);

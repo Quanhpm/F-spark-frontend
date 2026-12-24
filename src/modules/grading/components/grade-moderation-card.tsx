@@ -214,7 +214,7 @@ export function GradeModerationCard({ courseCode, term }: GradeModerationCardPro
             </Badge>
           )
         }
-        description={`Adjusts every group's ${overview?.milestoneTitle ?? "final milestone"} score in ${term}; each member's contribution share is taken afterwards. The scores given by the instructors are kept, so this can be changed or removed at any time while the term is open.`}
+        description={`Adjusts every group's ${overview?.milestoneTitle ?? "final milestone"} score in ${term}; each member's contribution share is taken afterwards, then the points the instructor added to that member. The scores given by the instructors are kept, so this can be changed or removed at any time while the term is open.`}
         title={`Moderation · ${courseCode}${overview ? ` ${overview.milestoneTitle}` : ""}`}
       />
       <CardContent className="grid gap-4">

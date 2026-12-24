@@ -27,6 +27,8 @@ const matrix: GroupGradeMatrixDto = {
           contributionPercent: 90,
           milestoneId: 1,
           moderatedScore: 5.55,
+          adjustment: 4.44,
+          adjustmentReason: "Hidden from students",
         },
       ],
       studentCode: "SE1",

@@ -56,6 +56,9 @@ export type MemberMilestoneScore = {
   complete: boolean;
   /** Member score after moderation; null when not moderated, not graded, or for students. */
   moderatedScore: number | null;
+  /** Points the instructor added after the contribution share, part of both scores; null for students. */
+  adjustment: number | null;
+  adjustmentReason: string | null;
 };
 
 export type MemberRow = {
@@ -157,6 +160,12 @@ export type MilestoneMemberScoreDto = {
 export type UpsertMilestoneGroupGradeRequest = {
   score: number;
   feedback?: string;
+  /** Members left out keep the adjustment they have; 0 removes it. */
+  memberAdjustments?: {
+    studentId: number;
+    adjustment: number;
+    reason?: string;
+  }[];
 };
 
 export type UpsertMilestoneContributionsRequest = {

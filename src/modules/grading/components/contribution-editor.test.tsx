@@ -33,6 +33,8 @@ function member(studentId: number, name: string, percent: number, agreed: boolea
         contributionPercent: percent,
         milestoneId: 5,
         moderatedScore: null,
+        adjustment: null,
+        adjustmentReason: null,
       },
     ],
     studentCode: `SE${studentId}`,
