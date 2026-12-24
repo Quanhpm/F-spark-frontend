@@ -225,25 +225,60 @@ describe("AppShell route guard", () => {
     );
   });
 
-  it("shows Course overview after Grading only to a head of subject", () => {
-    authState.hydrated = true;
-    authState.session = {
-      expiresAt: Date.now() + 60_000,
-      user: { email: "lecturer@fpt.edu.vn", mustChangePassword: false, role: "INSTRUCTOR" },
-    };
-    navigationState.pathname = "/instructor/grading";
+  describe("instructor sidebar", () => {
+    const sidebar = () => screen.getByRole("navigation", { name: "Workspace navigation" });
+    const names = (role: "button" | "link") =>
+      within(sidebar()).queryAllByRole(role).map((element) => element.textContent);
 
-    const { unmount } = render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
-    expect(screen.queryAllByRole("link", { name: "Course overview" })).toHaveLength(0);
-    unmount();
+    beforeEach(() => {
+      authState.hydrated = true;
+      authState.session = {
+        expiresAt: Date.now() + 60_000,
+        user: { email: "lecturer@fpt.edu.vn", mustChangePassword: false, role: "INSTRUCTOR" },
+      };
+      navigationState.pathname = "/instructor/dashboard";
+    });
 
-    headState.courses = ["EXE101"];
-    render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
-    const nav = screen.getByRole("navigation", { name: "Workspace navigation" });
-    const labels = within(nav).getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Course overview")).toBe(labels.indexOf("Grading") + 1);
-    expect(within(nav).getByRole("link", { name: "Course overview" })).toHaveAttribute("href", "/instructor/course-overview");
-    expect(within(nav).getByRole("link", { name: "Group assignment" })).toHaveAttribute("href", "/instructor/group-assignment");
+    it("starts short, with the head of subject group hidden from other lecturers", () => {
+      render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+
+      expect(names("link")).toEqual(["Dashboard", "Groups", "Problems", "Feedback"]);
+      expect(names("button")).toEqual(["Grading"]);
+      expect(within(sidebar()).getByRole("button", { name: "Grading" })).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("opens the group of the current page", () => {
+      navigationState.pathname = "/instructor/grading";
+      render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+
+      expect(within(sidebar()).getByRole("button", { name: "Grading" })).toHaveAttribute("aria-expanded", "true");
+      expect(within(sidebar()).getByRole("link", { name: "Milestones" })).toHaveAttribute("href", "/instructor/milestones");
+      expect(within(sidebar()).getByRole("link", { name: "Grade groups" })).toHaveAttribute("href", "/instructor/grading");
+      expect(within(sidebar()).getByRole("link", { name: "Grade groups" })).toHaveAttribute("aria-current", "page");
+      expect(within(sidebar()).getByRole("link", { name: "FAP classes" })).toHaveAttribute("href", "/instructor/fap-classes");
+    });
+
+    it("gives a head of subject their own group and keeps one group open", () => {
+      headState.courses = ["EXE101"];
+      navigationState.pathname = "/instructor/grading";
+      render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+
+      expect(names("button")).toEqual(["Grading", "Head of subject"]);
+      fireEvent.click(within(sidebar()).getByRole("button", { name: "Head of subject" }));
+
+      expect(within(sidebar()).getByRole("link", { name: "Course overview" })).toHaveAttribute("href", "/instructor/course-overview");
+      expect(within(sidebar()).getByRole("link", { name: "Group assignment" })).toHaveAttribute("href", "/instructor/group-assignment");
+      expect(within(sidebar()).queryByRole("link", { name: "Grade groups" })).not.toBeInTheDocument();
+    });
+
+    it("opens the profile from the account box and names it in the mobile header", () => {
+      navigationState.pathname = "/instructor/profile";
+      render(<AppShell role="INSTRUCTOR">Instructor content</AppShell>);
+
+      expect(names("link")).not.toContain("Profile");
+      expect(screen.getByRole("link", { name: "Open profile for lecturer@fpt.edu.vn" })).toHaveAttribute("href", "/instructor/profile");
+      expect(screen.getByText("Profile")).toBeInTheDocument();
+    });
   });
 
   it("gives staff only room bookings and their profile", () => {

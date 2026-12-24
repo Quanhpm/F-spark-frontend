@@ -69,12 +69,16 @@ type NavItem = {
   label: string;
 };
 
-type AdminNavGroup = {
-  id: "management" | "engagement" | "system";
+type NavGroup = {
+  /** Shown only to a head of subject. */
+  headOnly?: boolean;
   icon: LucideIcon;
+  id: string;
   items: NavItem[];
   label: string;
 };
+
+type NavEntry = NavItem | NavGroup;
 
 const ADMIN_VERSION_LABEL = "Version 24" as const;
 
@@ -92,7 +96,7 @@ const ADMIN_DASHBOARD_ITEM: NavItem = {
   label: "Dashboard",
 };
 
-const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     icon: Users,
     id: "management",
@@ -135,6 +139,53 @@ const ADMIN_AUXILIARY_ITEMS: NavItem[] = [
   { href: "/admin/profile", icon: UserRound, label: "Profile" },
 ];
 
+const INSTRUCTOR_NAV: NavEntry[] = [
+  { href: "/instructor/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/instructor/groups", icon: Users, label: "Groups" },
+  { href: "/instructor/problems", icon: BookOpen, label: "Problems" },
+  {
+    icon: ClipboardList,
+    id: "grading",
+    items: [
+      { href: "/instructor/milestones", icon: CalendarClock, label: "Milestones" },
+      { href: "/instructor/grading", icon: Award, label: "Grade groups" },
+      { href: "/instructor/fap-classes", icon: ClipboardCheck, label: "FAP classes" },
+    ],
+    label: "Grading",
+  },
+  {
+    headOnly: true,
+    icon: Crown,
+    id: "head-of-subject",
+    items: [
+      { href: "/instructor/course-overview", icon: ChartNoAxesCombined, label: "Course overview" },
+      { href: "/instructor/group-assignment", icon: UserCog, label: "Group assignment" },
+    ],
+    label: "Head of subject",
+  },
+  { href: "/instructor/feedback", icon: MessageSquare, label: "Feedback" },
+];
+
+/** Reached from the bell and the account box instead of the sidebar. */
+const INSTRUCTOR_AUXILIARY_ITEMS: NavItem[] = [
+  { href: "/instructor/notifications", icon: Bell, label: "Notifications" },
+  { href: "/instructor/profile", icon: UserRound, label: "Profile" },
+];
+
+/** Roles whose account box opens their profile. */
+const PROFILE_FROM_ACCOUNT_BOX: Partial<Record<UserRole, string>> = {
+  ADMIN: "/admin/profile",
+  INSTRUCTOR: "/instructor/profile",
+};
+
+function isNavGroup(entry: NavEntry): entry is NavGroup {
+  return "items" in entry;
+}
+
+function flattenNav(entries: NavEntry[]) {
+  return entries.flatMap((entry) => (isNavGroup(entry) ? entry.items : [entry]));
+}
+
 const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ADMIN: [
     ADMIN_DASHBOARD_ITEM,
@@ -169,51 +220,26 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { href: "/mentor/notifications", icon: Bell, label: "Notifications" },
     { href: "/mentor/profile", icon: UserRound, label: "Profile" },
   ],
-  INSTRUCTOR: [
-    { href: "/instructor/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    {
-      href: "/instructor/groups",
-      icon: Users,
-      label: "Groups",
-    },
-    {
-      href: "/instructor/milestones",
-      icon: CalendarClock,
-      label: "Milestones",
-    },
-    { href: "/instructor/problems", icon: BookOpen, label: "Problems" },
-    { href: "/instructor/grading", icon: ClipboardList, label: "Grading" },
-    { href: "/instructor/fap-classes", icon: ClipboardCheck, label: "FAP classes" },
-    { href: "/instructor/feedback", icon: MessageSquare, label: "Feedback" },
-    { href: "/instructor/notifications", icon: Bell, label: "Notifications" },
-    { href: "/instructor/profile", icon: UserRound, label: "Profile" },
-  ],
+  INSTRUCTOR: [...flattenNav(INSTRUCTOR_NAV), ...INSTRUCTOR_AUXILIARY_ITEMS],
   STAFF: [
     { href: "/staff/rooms", icon: CalendarCheck, label: "Room bookings" },
     { href: "/staff/profile", icon: UserRound, label: "Profile" },
   ],
 };
 
-/** Only a head of subject sees these, right after Grading. */
-const COURSE_HEAD_ITEMS: NavItem[] = [
-  {
-    href: "/instructor/course-overview",
-    icon: Crown,
-    label: "Course overview",
-  },
-  {
-    href: "/instructor/group-assignment",
-    icon: UserCog,
-    label: "Group assignment",
-  },
-];
+/** What the sidebar lists; the pages above that are missing here are opened from elsewhere. */
+const SIDEBAR_NAV: Record<UserRole, NavEntry[]> = {
+  ...NAV_ITEMS,
+  ADMIN: [ADMIN_DASHBOARD_ITEM, ...ADMIN_NAV_GROUPS],
+  INSTRUCTOR: INSTRUCTOR_NAV,
+};
 
 function isNavItemActive(item: NavItem, pathname: string) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-function getActiveAdminGroupId(pathname: string) {
-  return ADMIN_NAV_GROUPS.find((group) =>
+function getActiveGroupId(role: UserRole, pathname: string) {
+  return SIDEBAR_NAV[role].filter(isNavGroup).find((group) =>
     group.items.some((item) => isNavItemActive(item, pathname)),
   )?.id ?? null;
 }
@@ -221,8 +247,8 @@ function getActiveAdminGroupId(pathname: string) {
 type WorkspaceNavigationProps = {
   mobile?: boolean;
   onNavigate?: () => void;
-  onToggleAdminGroup: (groupId: AdminNavGroup["id"]) => void;
-  openAdminGroupId: AdminNavGroup["id"] | null;
+  onToggleGroup: (groupId: string) => void;
+  openGroupId: string | null;
   pathname: string;
   role: UserRole;
 };
@@ -230,8 +256,8 @@ type WorkspaceNavigationProps = {
 function WorkspaceNavigation({
   mobile = false,
   onNavigate,
-  onToggleAdminGroup,
-  openAdminGroupId,
+  onToggleGroup,
+  openGroupId,
   pathname,
   role,
 }: WorkspaceNavigationProps) {
@@ -271,30 +297,17 @@ function WorkspaceNavigation({
     );
   }
 
-  if (role !== "ADMIN") {
-    return (
-      <nav
-        aria-label={mobile ? "Mobile navigation links" : "Workspace navigation"}
-        className={navClassName}
-      >
-        {NAV_ITEMS[role].flatMap((item) =>
-          isCourseHead && item.href === "/instructor/grading"
-            ? [item, ...COURSE_HEAD_ITEMS].map((entry) => renderLink(entry))
-            : [renderLink(item)],
-        )}
-      </nav>
-    );
-  }
-
   return (
     <nav
       aria-label={mobile ? "Mobile navigation links" : "Workspace navigation"}
       className={navClassName}
     >
-      {renderLink(ADMIN_DASHBOARD_ITEM)}
-      {ADMIN_NAV_GROUPS.map((group) => {
+      {SIDEBAR_NAV[role].map((group) => {
+        if (!isNavGroup(group)) return renderLink(group);
+        if (group.headOnly && !isCourseHead) return null;
+
         const GroupIcon = group.icon;
-        const isOpen = openAdminGroupId === group.id;
+        const isOpen = openGroupId === group.id;
         const containsActiveItem = group.items.some((item) =>
           isNavItemActive(item, pathname),
         );
@@ -302,14 +315,14 @@ function WorkspaceNavigation({
         return (
           <div className="grid min-w-0 gap-1" key={group.id}>
             <button
-              aria-controls={`admin-nav-${mobile ? "mobile" : "desktop"}-${group.id}`}
+              aria-controls={`${role.toLowerCase()}-nav-${mobile ? "mobile" : "desktop"}-${group.id}`}
               aria-expanded={isOpen}
               className={cn(
                 linkClassName,
                 "w-full cursor-pointer border-0 bg-transparent text-left",
                 containsActiveItem && "text-brand-primary",
               )}
-              onClick={() => onToggleAdminGroup(group.id)}
+              onClick={() => onToggleGroup(group.id)}
               type="button"
             >
               <GroupIcon className="shrink-0" size={mobile ? 19 : 18} />
@@ -326,7 +339,7 @@ function WorkspaceNavigation({
             {isOpen && (
               <div
                 className="grid min-w-0 gap-1"
-                id={`admin-nav-${mobile ? "mobile" : "desktop"}-${group.id}`}
+                id={`${role.toLowerCase()}-nav-${mobile ? "mobile" : "desktop"}-${group.id}`}
               >
                 {group.items.map((item) => renderLink(item, true))}
               </div>
@@ -351,6 +364,7 @@ function AccountSummary({
   onNavigate?: () => void;
   role: UserRole;
 }) {
+  const profileHref = PROFILE_FROM_ACCOUNT_BOX[role];
   const content = (
     <>
       <span className={cn(
@@ -360,7 +374,7 @@ function AccountSummary({
         {email}
       </span>
       <span className="text-xs font-medium text-muted">{role}</span>
-      {role === "ADMIN" && (
+      {profileHref && (
         <UserRound
           aria-hidden="true"
           className="absolute top-1/2 right-3 -translate-y-1/2 text-muted"
@@ -371,17 +385,17 @@ function AccountSummary({
   );
   const className = cn(
     "relative grid min-w-0 gap-1 rounded-xl border border-border bg-background p-3",
-    role === "ADMIN" &&
+    profileHref &&
       "pr-10 transition-[border-color,background] hover:border-border-warm hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary",
     active && "border-brand-primary/30 bg-[#fff3ed]",
   );
 
-  if (role === "ADMIN") {
+  if (profileHref) {
     return (
       <Link
         aria-label={`Open profile for ${email}`}
         className={className}
-        href="/admin/profile"
+        href={profileHref}
         onClick={onNavigate}
       >
         {content}
@@ -404,16 +418,15 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
   const hasValidSession = isAuthSessionValid(session);
   const navItems = NAV_ITEMS[role];
   const isNavigationOpen = navigationOpenedAtPath === pathname;
-  const activeAdminGroupId = role === "ADMIN"
-    ? getActiveAdminGroupId(pathname)
-    : null;
-  const [adminGroupOverride, setAdminGroupOverride] = useState<{
-    groupId: AdminNavGroup["id"] | null;
+  const [groupOverride, setGroupOverride] = useState<{
+    groupId: string | null;
     pathname: string;
   } | null>(null);
-  const openAdminGroupId = adminGroupOverride?.pathname === pathname
-    ? adminGroupOverride.groupId
-    : activeAdminGroupId;
+  const openGroupId = groupOverride?.pathname === pathname
+    ? groupOverride.groupId
+    : getActiveGroupId(role, pathname);
+  const profileHref = PROFILE_FROM_ACCOUNT_BOX[role];
+  const isProfileOpen = Boolean(profileHref && pathname.startsWith(profileHref));
   const activeNavItem =
     navItems.find(
       (item) => isNavItemActive(item, pathname),
@@ -424,9 +437,9 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
     window.location.replace("/login");
   }
 
-  function handleToggleAdminGroup(groupId: AdminNavGroup["id"]) {
-    setAdminGroupOverride({
-      groupId: openAdminGroupId === groupId ? null : groupId,
+  function handleToggleGroup(groupId: string) {
+    setGroupOverride({
+      groupId: openGroupId === groupId ? null : groupId,
       pathname,
     });
   }
@@ -552,8 +565,8 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
           </div>
 
           <WorkspaceNavigation
-            onToggleAdminGroup={handleToggleAdminGroup}
-            openAdminGroupId={openAdminGroupId}
+            onToggleGroup={handleToggleGroup}
+            openGroupId={openGroupId}
             pathname={pathname}
             role={role}
           />
@@ -561,7 +574,7 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
 
         <div className="grid min-w-0 gap-3 pt-2">
           <AccountSummary
-            active={role === "ADMIN" && pathname.startsWith("/admin/profile")}
+            active={isProfileOpen}
             email={session.user.email}
             role={session.user.role}
           />
@@ -668,8 +681,8 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
               <WorkspaceNavigation
                 mobile
                 onNavigate={() => setNavigationOpenedAtPath(null)}
-                onToggleAdminGroup={handleToggleAdminGroup}
-                openAdminGroupId={openAdminGroupId}
+                onToggleGroup={handleToggleGroup}
+                openGroupId={openGroupId}
                 pathname={pathname}
                 role={role}
               />
@@ -677,7 +690,7 @@ export function AppShell({ children, role, topbarContent }: AppShellProps) {
 
             <div className="grid min-w-0 gap-3 border-t border-border pt-4">
               <AccountSummary
-                active={role === "ADMIN" && pathname.startsWith("/admin/profile")}
+                active={isProfileOpen}
                 email={session.user.email}
                 mobile
                 onNavigate={() => setNavigationOpenedAtPath(null)}
