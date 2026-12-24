@@ -32,8 +32,8 @@ function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
-/** The members' FAP lecturers with how many members each teaches, most first: "ThanhNTL2 (3 students), AnTC4 (1 student)". */
-export function summarizeLecturers(group: HeadGroupDto) {
+/** The members' FAP lecturers with how many members each teaches, most first. */
+function countLecturers(group: HeadGroupDto) {
   const counts = new Map<string, number>();
   for (const member of group.members) {
     const code = member.fapLecturerCode ?? "Unknown";
@@ -41,8 +41,7 @@ export function summarizeLecturers(group: HeadGroupDto) {
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([code, count]) => `${code} (${count}\u00a0${count === 1 ? "student" : "students"})`)
-    .join(", ");
+    .map(([code, count]) => ({ code, count }));
 }
 
 /** The head of subject limits the groups per instructor and assigns the groups of an open term. */
@@ -315,7 +314,13 @@ function GroupTable({ groups, onOpen }: { groups: HeadGroupDto[]; onOpen: (group
             </td>
             <td className={cn("py-2.5 pr-3 text-muted", stackedTable.cell)} data-label="Members">{group.members.length}</td>
             <td className={cn("py-2.5 pr-3 text-foreground", stackedTable.cell)} data-label="FAP lecturers">
-              <span className="min-w-0 break-words">{summarizeLecturers(group)}</span>
+              <span className="flex min-w-0 flex-wrap gap-1.5 max-[760px]:justify-end">
+                {countLecturers(group).map(({ code, count }) => (
+                  <Badge className="whitespace-nowrap" key={code} size="sm">
+                    <span className="text-foreground">{code}</span> {count} {count === 1 ? "student" : "students"}
+                  </Badge>
+                ))}
+              </span>
             </td>
             <td className={cn("py-2.5 pr-3", stackedTable.cell)} data-label="Registered">
               {group.registeredInstructorId === null ? (

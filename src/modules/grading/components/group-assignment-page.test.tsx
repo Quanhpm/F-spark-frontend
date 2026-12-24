@@ -201,7 +201,8 @@ describe("GroupAssignmentPage", () => {
 
   it("shows every member's FAP lecturer and offers those lecturers first", async () => {
     render(<GroupAssignmentPage />);
-    expect(screen.getByText("AnTC4 (2 students), Ghost (1 student), Unknown (1 student)")).toBeInTheDocument();
+    const lecturerCell = screen.getByText("Ghost").closest("td")!;
+    expect(lecturerCell).toHaveTextContent("AnTC4 2 studentsGhost 1 studentUnknown 1 student");
 
     fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
     const dialog = screen.getByRole("dialog");
