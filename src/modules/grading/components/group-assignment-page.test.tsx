@@ -185,6 +185,20 @@ describe("GroupAssignmentPage", () => {
     }));
   });
 
+  it("saves no quota for instructors left empty, who then have no limit", async () => {
+    render(<GroupAssignmentPage />);
+    fireEvent.change(screen.getByLabelText("Quota of ThanhNTL2"), { target: { value: "23" } });
+    expect(screen.queryByText(/groups without room/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Quota of AnTC4")).toHaveAttribute("placeholder", "No limit");
+    fireEvent.click(screen.getByRole("button", { name: "Save quotas" }));
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({
+      courseCode: "EXE101",
+      quotas: [{ instructorId: 1, maxGroups: 23 }],
+      term: "FA26",
+    }));
+  });
+
   it("marks instructors over their quota and lists their groups", () => {
     mocks.quotas = { ...mocks.quotas!, limited: true };
     mocks.quotas.instructors[1].maxGroups = 14;

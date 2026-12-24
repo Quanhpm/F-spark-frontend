@@ -264,7 +264,7 @@ export type InstructorGroupLoad = {
   currentGroups: number;
   /** Quota by the course's formula; null while no FAP class is stored. */
   suggestedGroups: number | null;
-  /** The saved quota; null when the course has no quotas. */
+  /** The saved quota; null when the instructor has no limit. */
   maxGroups: number | null;
   /** Groups that would like this instructor, whoever supervises them. */
   registeredGroups: number;
@@ -273,7 +273,7 @@ export type InstructorGroupLoad = {
 export type CourseGroupQuotasDto = {
   term: string;
   courseCode: string;
-  /** Whether quotas are saved; without any, instructors claim groups freely. */
+  /** Whether any quota is saved. */
   limited: boolean;
   totalGroups: number;
   unassignedGroups: number;
@@ -283,7 +283,7 @@ export type CourseGroupQuotasDto = {
   instructors: InstructorGroupLoad[];
 };
 
-/** Replaces every quota of the term and course; an empty list removes the limit. */
+/** Replaces every quota of the term and course; instructors who are left out have no limit. */
 export type SaveGroupQuotasRequest = CourseHeadScope & {
   quotas: Array<{ instructorId: number; maxGroups: number }>;
 };

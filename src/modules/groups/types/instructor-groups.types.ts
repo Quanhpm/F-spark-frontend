@@ -88,7 +88,7 @@ export type InstructorGroupBoardSummaryDto = {
 
 export type InstructorCourseGroupCountDto = InstructorGroupBoardSummaryDto & {
   courseCode: string;
-  /** The instructor's quota set by the head of subject; null when the course has no limit. */
+  /** The instructor's quota set by the head of subject; null when they have no limit. */
   maxGroups: number | null;
 };
 

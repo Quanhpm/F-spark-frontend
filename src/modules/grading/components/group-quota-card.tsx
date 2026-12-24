@@ -18,7 +18,7 @@ import { useSaveGroupQuotas } from "../hooks";
 import type { CourseGroupQuotasDto, InstructorGroupLoad } from "../types";
 
 const inputClassName =
-  "h-10 w-20 rounded-lg border border-border bg-surface px-3 text-right text-base text-foreground outline-none focus:border-brand-secondary aria-[invalid=true]:border-red-400 min-[761px]:text-sm";
+  "h-10 w-24 rounded-lg border border-border bg-surface px-3 text-right text-base text-foreground outline-none focus:border-brand-secondary aria-[invalid=true]:border-red-400 min-[761px]:text-sm";
 const headCellClassName = "py-2 pr-3 font-medium";
 
 function parseQuota(value: string) {
@@ -74,6 +74,8 @@ export function GroupQuotaCard({
     return maxGroups === null ? [] : [{ instructorId: load.instructorId, maxGroups }];
   });
   const totalQuota = rows.reduce((sum, row) => sum + row.maxGroups, 0);
+  // Someone without a quota can take any number of groups, so then there is always room.
+  const everyoneLimited = instructors.every((load) => !load.active || parseQuota(value(load)) !== null);
 
   function applySuggestions() {
     setDrafts(Object.fromEntries(
@@ -108,7 +110,7 @@ export function GroupQuotaCard({
               Use suggested quotas
             </Button>
             <Button
-              disabled={!changed || invalid || rows.length === 0 || saveMutation.isPending}
+              disabled={!changed || invalid || saveMutation.isPending}
               icon={<Save size={15} />}
               onClick={() => void handleSave()}
               size="sm"
@@ -125,7 +127,7 @@ export function GroupQuotaCard({
           {quotas.totalGroups} groups · {quotas.totalClasses} FAP classes · {quotas.unassignedGroups} groups without an instructor
           {rows.length > 0 && ` · quotas add up to ${totalQuota}`}
         </p>
-        {rows.length > 0 && !invalid && totalQuota < quotas.totalGroups && (
+        {rows.length > 0 && everyoneLimited && totalQuota < quotas.totalGroups && (
           <p className="m-0 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
             These quotas leave {quotas.totalGroups - totalQuota} of the {quotas.totalGroups} groups without room.
           </p>
@@ -200,7 +202,7 @@ export function GroupQuotaCard({
                         const next = event.target.value;
                         setDrafts((current) => ({ ...current, [load.instructorId]: next }));
                       }}
-                      placeholder={quotas.limited ? "0" : "None"}
+                      placeholder="No limit"
                       value={value(load)}
                     />
                   </td>
@@ -212,9 +214,8 @@ export function GroupQuotaCard({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="m-0 min-w-0 text-xs text-muted">
-            {quotas.limited
-              ? "An instructor at their quota cannot claim more groups. You can still assign beyond it."
-              : "No quota is saved yet, so instructors can claim any number of groups. Once you save, an empty quota counts as 0."}
+            Leave a quota empty for no limit. An instructor at their quota cannot claim more groups, but you can still
+            assign beyond it.
           </p>
           <div className="flex flex-wrap gap-2">
             {(hiddenCount > 0 || showAll) && (
