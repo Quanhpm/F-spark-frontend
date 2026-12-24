@@ -13,13 +13,16 @@ import { GroupAssignmentPage } from "./group-assignment-page";
 const mocks = vi.hoisted(() => ({
   assign: vi.fn(),
   courses: ["EXE101"] as string[],
+  fetchNextPage: vi.fn(),
   groupQueries: [] as HeadGroupQuery[],
   groups: [] as HeadGroupDto[],
+  hasNextPage: false,
+  nextPageError: null as Error | null,
+  observerCallbacks: [] as Array<(entries: Array<{ isIntersecting: boolean }>) => void>,
   preview: null as InstructorAssignmentPreviewDto | null,
   quotas: null as CourseGroupQuotasDto | null,
   save: vi.fn(),
   saveWindow: vi.fn(),
-  totalPages: 1,
   unassign: vi.fn(),
   window: null as RegistrationWindowDto | null,
 }));
@@ -42,18 +45,13 @@ vi.mock("../hooks", () => ({
   useHeadGroups: (query: HeadGroupQuery) => {
     mocks.groupQueries.push(query);
     return {
-      data: {
-        data: {
-          content: mocks.groups,
-          hasNext: (query.page ?? 0) + 1 < mocks.totalPages,
-          hasPrevious: (query.page ?? 0) > 0,
-          number: query.page ?? 0,
-          totalElements: mocks.groups.length,
-          totalPages: mocks.totalPages,
-        },
-      },
-      isError: false,
-      isFetching: false,
+      data: { pages: [{ data: { content: mocks.groups, totalElements: mocks.hasNextPage ? 41 : mocks.groups.length } }] },
+      error: mocks.nextPageError,
+      fetchNextPage: mocks.fetchNextPage,
+      hasNextPage: mocks.hasNextPage,
+      isError: mocks.nextPageError !== null,
+      isFetchNextPageError: mocks.nextPageError !== null,
+      isFetchingNextPage: false,
       isLoading: false,
       isPlaceholderData: false,
     };
@@ -109,7 +107,17 @@ describe("GroupAssignmentPage", () => {
     mocks.unassign.mockResolvedValue({});
     mocks.courses = ["EXE101"];
     mocks.groupQueries = [];
-    mocks.totalPages = 1;
+    mocks.hasNextPage = false;
+    mocks.nextPageError = null;
+    mocks.observerCallbacks = [];
+    mocks.fetchNextPage.mockReset();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        mocks.observerCallbacks.push(callback);
+      }
+      disconnect() {}
+      observe() {}
+    });
     mocks.preview = { currentGroups: 1, instructorId: 1, keptWork: [], maxGroups: 23, movedWork: [], overQuota: false };
     mocks.quotas = {
       courseCode: "EXE101",
@@ -210,7 +218,7 @@ describe("GroupAssignmentPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop showing only groups of AnTC4" }));
     expect(lastQuery().instructorId).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "No instructor (2)" }));
-    expect(lastQuery()).toMatchObject({ filter: "UNASSIGNED", page: 0 });
+    expect(lastQuery()).toMatchObject({ filter: "UNASSIGNED" });
   });
 
   it("shows every member's FAP lecturer and offers those lecturers first", async () => {
@@ -321,7 +329,7 @@ describe("GroupAssignmentPage", () => {
     expect(lastQuery()).toMatchObject({ filter: "ALL", registeredInstructorId: 3 });
     expect(lastQuery().instructorId).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Not their preferred instructor" }));
-    expect(lastQuery()).toMatchObject({ filter: "NOT_PREFERRED", page: 0 });
+    expect(lastQuery()).toMatchObject({ filter: "NOT_PREFERRED" });
     expect(lastQuery().registeredInstructorId).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Not registered" }));
     expect(lastQuery().filter).toBe("NOT_REGISTERED");
@@ -336,11 +344,28 @@ describe("GroupAssignmentPage", () => {
     ]);
   });
 
-  it("pages through the groups", () => {
-    mocks.totalPages = 3;
+  it("loads more groups when the end of the list comes into view", () => {
+    mocks.hasNextPage = true;
     render(<GroupAssignmentPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(lastQuery().page).toBe(1);
-    expect(screen.getByText(/Page 2 of 3/)).toBeInTheDocument();
+    expect(screen.getByText("41 groups")).toBeInTheDocument();
+    expect(mocks.fetchNextPage).not.toHaveBeenCalled();
+    mocks.observerCallbacks.at(-1)!([{ isIntersecting: true }]);
+    expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at the end of the list", () => {
+    render(<GroupAssignmentPage />);
+    expect(screen.getByText("1 group")).toBeInTheDocument();
+    expect(mocks.observerCallbacks).toHaveLength(0);
+  });
+
+  it("keeps the loaded groups and offers a retry when loading more fails", () => {
+    mocks.hasNextPage = true;
+    mocks.nextPageError = new Error("offline");
+    render(<GroupAssignmentPage />);
+    expect(screen.getByRole("button", { name: "Assign Open Team" })).toBeInTheDocument();
+    expect(mocks.observerCallbacks).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 });

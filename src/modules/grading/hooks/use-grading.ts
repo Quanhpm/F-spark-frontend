@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/lib";
 import {
   assignCourseHead,
@@ -259,10 +259,14 @@ export function useSaveRegistrationWindow() {
   });
 }
 
-export function useHeadGroups(query: HeadGroupQuery) {
-  return useQuery({
+/** The course's groups, loaded page after page as the list scrolls. */
+export function useHeadGroups(query: Omit<HeadGroupQuery, "page" | "size">) {
+  return useInfiniteQuery({
+    getNextPageParam: (lastPage: Awaited<ReturnType<typeof listHeadGroups>>) =>
+      lastPage.data.hasNext ? lastPage.data.number + 1 : undefined,
+    initialPageParam: 0,
     placeholderData: keepPreviousData,
-    queryFn: () => listHeadGroups(query),
+    queryFn: ({ pageParam }) => listHeadGroups({ ...query, page: pageParam, size: 20 }),
     queryKey: queryKeys.grading.headGroups(query),
     retry: false,
   });

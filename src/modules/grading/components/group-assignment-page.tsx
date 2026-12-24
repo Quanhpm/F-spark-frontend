@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Search, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { LoaderCircle, Search, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAvailableAcademicTerms } from "@/modules/feedback";
 import {
@@ -24,7 +24,6 @@ import { GroupQuotaCard } from "./group-quota-card";
 import { HeadGroupDialog } from "./head-group-dialog";
 import { RegistrationWindowCard } from "./registration-window-card";
 
-const PAGE_SIZE = 20;
 const GROUPS_ID = "head-groups";
 const headCellClassName = "py-2 pr-3 font-medium";
 
@@ -118,35 +117,44 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   const [instructor, setInstructor] = useState<{ load: InstructorGroupLoad; registered: boolean } | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(0);
   const [openGroup, setOpenGroup] = useState<HeadGroupDto | null>(null);
   const quotasQuery = useGroupQuotas(scope);
   const groupsQuery = useHeadGroups({
     ...scope,
     filter,
     instructorId: instructor && !instructor.registered ? instructor.load.instructorId : undefined,
-    page,
     registeredInstructorId: instructor?.registered ? instructor.load.instructorId : undefined,
     search: debouncedSearch || undefined,
-    size: PAGE_SIZE,
   });
+  const { fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage, isPlaceholderData } = groupsQuery;
   const quotas = quotasQuery.data?.data;
-  const result = groupsQuery.data?.data;
-  const groups = result?.content ?? [];
+  const pages = groupsQuery.data?.pages;
+  const total = pages?.at(-1)?.data.totalElements ?? 0;
+  // A group can move to a later page while the list loads; show it once.
+  const groups = useMemo(
+    () => [...new Map(pages?.flatMap((page) => page.data.content).map((group) => [group.id, group])).values()],
+    [pages],
+  );
+  const listEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(0);
-    }, 300);
+    const timeoutId = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timeoutId);
   }, [search]);
 
-  // Assigning the last group of the last page leaves an empty page behind.
-  const lastPage = Math.max(0, (result?.totalPages ?? 1) - 1);
-  if (result && !groupsQuery.isPlaceholderData && page > lastPage) {
-    setPage(lastPage);
-  }
+  useEffect(() => {
+    const listEnd = listEndRef.current;
+    if (!listEnd || !hasNextPage || isFetchingNextPage || isFetchNextPageError || isPlaceholderData) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) void fetchNextPage();
+      },
+      { rootMargin: "400px 0px" },
+    );
+    observer.observe(listEnd);
+    return () => observer.disconnect();
+  }, [fetchNextPage, groups.length, hasNextPage, isFetchNextPageError, isFetchingNextPage, isPlaceholderData]);
 
   const filters: Array<{ label: string; value: HeadGroupFilter }> = [
     { label: "All", value: "ALL" },
@@ -159,13 +167,11 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   function chooseFilter(value: HeadGroupFilter) {
     setFilter(value);
     setInstructor(null);
-    setPage(0);
   }
 
   function showGroupsOf(load: InstructorGroupLoad, registered: boolean) {
     setFilter("ALL");
     setInstructor({ load, registered });
-    setPage(0);
     document.getElementById(GROUPS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -228,7 +234,7 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
 
           {groupsQuery.isLoading ? (
             <LoadingState className="min-h-48" title="Loading groups" />
-          ) : groupsQuery.isError ? (
+          ) : groupsQuery.isError && groups.length === 0 ? (
             <EmptyState description={errorMessage(groupsQuery.error)} title="Unable to load the groups" />
           ) : groups.length === 0 ? (
             <EmptyState
@@ -245,34 +251,22 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
               title="No groups here"
             />
           ) : (
-            <GroupTable groups={groups} onOpen={setOpenGroup} />
-          )}
-
-          {result && result.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm text-muted">
-                Page {result.number + 1} of {result.totalPages} · {result.totalElements} groups
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  disabled={!result.hasPrevious || groupsQuery.isFetching}
-                  icon={<ChevronLeft size={16} />}
-                  onClick={() => setPage((value) => Math.max(0, value - 1))}
-                  size="sm"
-                  variant="secondary"
-                >
-                  Previous
-                </Button>
-                <Button
-                  disabled={!result.hasNext || groupsQuery.isFetching}
-                  icon={<ChevronRight size={16} />}
-                  onClick={() => setPage((value) => value + 1)}
-                  size="sm"
-                  variant="secondary"
-                >
-                  Next
-                </Button>
-              </div>
+            <div className="grid gap-2">
+              <p className="m-0 text-sm text-muted">{total} {total === 1 ? "group" : "groups"}</p>
+              <GroupTable groups={groups} onOpen={setOpenGroup} />
+              <div aria-hidden="true" className="h-px" ref={listEndRef} />
+              {isFetchingNextPage && (
+                <p aria-live="polite" className="m-0 flex min-h-10 items-center justify-center gap-2 text-sm text-muted">
+                  <LoaderCircle className="animate-spin" size={16} />
+                  Loading more groups...
+                </p>
+              )}
+              {isFetchNextPageError && (
+                <div className="grid justify-items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-center">
+                  <p className="m-0 text-sm text-red-700">{errorMessage(groupsQuery.error)}</p>
+                  <Button onClick={() => void fetchNextPage()} size="sm" variant="secondary">Retry</Button>
+                </div>
+              )}
             </div>
           )}
         </CardContent>
