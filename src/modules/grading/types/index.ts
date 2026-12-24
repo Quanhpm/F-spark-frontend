@@ -1,3 +1,4 @@
+import type { MeetingAttendanceStatus } from "@/modules/mentoring";
 import type { ISODateTimeString } from "@/shared/types";
 
 export type MilestoneGroupGradeDto = {
@@ -45,6 +46,13 @@ export type ReopenInfo = {
   previousScore: number | null;
 };
 
+export type CheckpointAttendance = {
+  status: MeetingAttendanceStatus;
+  note: string | null;
+  markedAt: ISODateTimeString;
+  markedBy: string | null;
+};
+
 export type MemberMilestoneScore = {
   milestoneId: number;
   contributionPercent: number | null;
@@ -59,6 +67,8 @@ export type MemberMilestoneScore = {
   /** Points the instructor added after the contribution share, part of both scores; null for students. */
   adjustment: number | null;
   adjustmentReason: string | null;
+  /** Whether the member took part when this milestone was graded; null until marked, and always for students. */
+  checkpointAttendance?: CheckpointAttendance | null;
 };
 
 export type MemberRow = {
@@ -165,6 +175,15 @@ export type UpsertMilestoneGroupGradeRequest = {
     studentId: number;
     adjustment: number;
     reason?: string;
+  }[];
+};
+
+/** Members left out keep the attendance they have. */
+export type UpsertMilestoneAttendanceRequest = {
+  attendances: {
+    studentId: number;
+    status: MeetingAttendanceStatus;
+    note: string | null;
   }[];
 };
 

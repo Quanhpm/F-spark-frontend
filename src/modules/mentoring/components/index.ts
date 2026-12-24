@@ -13,6 +13,7 @@ export { ConfirmDialog } from "./confirm-dialog";
 export { ConfirmMeetingDialog } from "./confirm-meeting-dialog";
 export { UndoMeetingConfirmationDialog } from "./undo-meeting-confirmation-dialog";
 export { MeetingConfirmationStatus } from "./meeting-confirmation-status";
+export { AttendanceStatusPicker } from "./attendance-status-picker";
 export { MeetingAttendanceDialog } from "./meeting-attendance-dialog";
 export { GroupAttendanceSummary } from "./group-attendance-summary";
 export { AdminAttendancePage } from "./admin-attendance-page";

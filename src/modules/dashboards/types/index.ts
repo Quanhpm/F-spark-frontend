@@ -197,6 +197,8 @@ export type DashboardMilestoneStatusDto = {
   termClosed: boolean;
   /** The closed term's groups and students were archived. */
   archived: boolean;
+  /** Who took part when the milestone was graded; null until anyone is marked, and always for students. */
+  attendance?: { attended: number; marked: number; total: number } | null;
 };
 
 export type InstructorMilestoneDashboardQuery = {

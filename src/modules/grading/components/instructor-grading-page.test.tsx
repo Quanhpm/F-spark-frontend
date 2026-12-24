@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InstructorGradingPage, watchMatrixOverflow } from "./instructor-grading-page";
@@ -13,7 +13,11 @@ const mocks = vi.hoisted(() => ({
   openColumn: {} as Record<string, unknown>,
   members: [] as unknown[],
   matrix: undefined as unknown,
+  attendance: [] as { note: string | null; status: string; studentId: number }[][],
+  dashboardAttendance: null as unknown,
 }));
+
+type MatrixMember = { milestoneScores: { checkpointAttendance?: unknown }[]; studentId: number };
 
 function status(archived: boolean, term: string) {
   return {
@@ -46,6 +50,24 @@ vi.mock("../hooks", () => ({
     isPending: false,
     mutateAsync: async (payload: unknown) => {
       mocks.graded.push(payload);
+    },
+  }),
+  // Answers with a new matrix object holding the saved marks, as the server does.
+  useSaveCheckpointAttendance: () => ({
+    isPending: false,
+    mutate: (payload: { attendances: (typeof mocks.attendance)[number] }, options: { onSuccess: () => void }) => {
+      mocks.attendance.push(payload.attendances);
+      const next = structuredClone(mocks.matrix) as { data: { data: { members: MatrixMember[] } } };
+      payload.attendances.forEach(({ note, status: marked, studentId }) => {
+        next.data.data.members.find((item) => item.studentId === studentId)!.milestoneScores[0].checkpointAttendance = {
+          markedAt: "2026-12-24T07:00:00Z",
+          markedBy: "Instructor One",
+          note,
+          status: marked,
+        };
+      });
+      mocks.matrix = next;
+      options.onSuccess();
     },
   }),
   useReopenContributions: () => ({ isPending: false, mutate: (reason: string) => mocks.reopened.push(reason) }),
@@ -94,7 +116,7 @@ vi.mock("@/modules/dashboards", () => ({
   useInstructorMilestoneDashboard: (query: { term?: string }) => {
     mocks.dashboardQueries.push(query);
     return {
-      data: { data: query.term === "SU26" ? [status(true, "SU26")] : [{ ...status(false, "FA26"), termClosed: mocks.closed }] },
+      data: { data: query.term === "SU26" ? [status(true, "SU26")] : [{ ...status(false, "FA26"), termClosed: mocks.closed, attendance: mocks.dashboardAttendance }] },
       isLoading: false,
     };
   },
@@ -157,6 +179,8 @@ describe("InstructorGradingPage", () => {
     mocks.openColumn = {};
     mocks.members = [];
     mocks.matrix = undefined;
+    mocks.attendance = [];
+    mocks.dashboardAttendance = null;
   });
 
   function member(studentId: number, name: string, decision: "AGREE" | "REQUEST_CHANGES" | null) {
@@ -334,5 +358,107 @@ describe("InstructorGradingPage", () => {
     expect(screen.getByText(/This term is closed/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("10")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save Grade" })).not.toBeInTheDocument();
+  });
+
+  describe("checkpoint attendance", () => {
+    const mark = (name: string, status: string) =>
+      fireEvent.click(
+        within(screen.getByRole("radiogroup", { name: `Attendance for ${name}` })).getByRole("radio", { name: status }),
+      );
+    const saveAttendance = () => fireEvent.click(screen.getByRole("button", { name: "Save checkpoint attendance" }));
+
+    it("is saved before the group submitted contributions, sending only the marked members", () => {
+      mocks.openColumn = {
+        contributionAgreementStatus: "NOT_SUBMITTED",
+        contributionsComplete: false,
+        graded: false,
+        groupGrade: null,
+      };
+      mocks.members = [member(1, "Leader", null), member(2, "Quiet", null)];
+      render(<InstructorGradingPage />);
+      fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+
+      expect(screen.getByText("2 not marked")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save checkpoint attendance" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save Grade" })).toBeDisabled();
+      mark("Quiet", "Absent");
+      fireEvent.change(screen.getByLabelText("Attendance note for Quiet"), { target: { value: " Sick " } });
+      expect(screen.getByText("1 absent · 1 not marked")).toBeInTheDocument();
+      expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+      saveAttendance();
+
+      expect(mocks.attendance).toEqual([[{ note: "Sick", status: "ABSENT", studentId: 2 }]]);
+      expect(mocks.graded).toHaveLength(0);
+      expect(screen.getByText(/^Saved .* by Instructor One$/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save checkpoint attendance" })).toBeDisabled();
+    });
+
+    it("keeps the score, feedback and adjustment being typed when attendance is saved", async () => {
+      mocks.openColumn = { graded: false, groupGrade: null };
+      mocks.members = [member(1, "Leader", "AGREE"), member(2, "Quiet", "AGREE")];
+      render(<InstructorGradingPage />);
+      fireEvent.click(screen.getByRole("button", { name: "Grade" }));
+      fireEvent.change(screen.getByLabelText(/^Score/), { target: { value: "7.5" } });
+      fireEvent.change(screen.getByPlaceholderText(/Enter comments/), { target: { value: "Good demo" } });
+      fireEvent.change(screen.getByLabelText("Adjustment for Quiet"), { target: { value: "-1" } });
+      fireEvent.change(screen.getByLabelText("Reason for Quiet"), { target: { value: "Absent" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Mark all present" }));
+      mark("Quiet", "Late");
+      // The grade cannot be saved over marks that would be lost.
+      fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+      expect(mocks.graded).toHaveLength(0);
+      saveAttendance();
+
+      expect(mocks.attendance).toEqual([
+        [
+          { note: null, status: "PRESENT", studentId: 1 },
+          { note: null, status: "LATE", studentId: 2 },
+        ],
+      ]);
+      expect(screen.getByLabelText(/^Score/)).toHaveValue(7.5);
+      expect(screen.getByPlaceholderText(/Enter comments/)).toHaveValue("Good demo");
+      fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+      await waitFor(() =>
+        expect(mocks.graded).toEqual([
+          { feedback: "Good demo", memberAdjustments: [{ adjustment: -1, reason: "Absent", studentId: 2 }], score: 7.5 },
+        ]),
+      );
+    });
+
+    it("can only be viewed once the term is closed", () => {
+      mocks.closed = true;
+      const absent = member(2, "Quiet", "AGREE");
+      mocks.members = [
+        member(1, "Leader", "AGREE"),
+        {
+          ...absent,
+          milestoneScores: [
+            {
+              ...absent.milestoneScores[0],
+              checkpointAttendance: { markedAt: "2026-12-24T07:00:00Z", markedBy: null, note: "Sick", status: "ABSENT" },
+            },
+          ],
+        },
+      ];
+      render(<InstructorGradingPage />);
+      fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+      const section = within(screen.getByRole("region", { name: "Checkpoint attendance" }));
+      expect(section.getByText("Not marked")).toBeInTheDocument();
+      expect(section.getByText("Absent")).toBeInTheDocument();
+      expect(section.getByText("Note: Sick")).toBeInTheDocument();
+      expect(section.queryByRole("radio")).not.toBeInTheDocument();
+      expect(section.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("shows in the matrix how many members took part", () => {
+      const { unmount } = render(<InstructorGradingPage />);
+      expect(screen.queryByText(/attended/)).not.toBeInTheDocument();
+      unmount();
+      mocks.dashboardAttendance = { attended: 3, marked: 4, total: 4 };
+      render(<InstructorGradingPage />);
+      expect(screen.getByText("3/4 attended")).toBeInTheDocument();
+    });
   });
 });

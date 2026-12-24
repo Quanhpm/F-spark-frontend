@@ -19,6 +19,8 @@ import {
 import { cn } from "@/shared/lib";
 import { Download, Edit3, Eye, CheckCircle, AlertCircle, FileText } from "lucide-react";
 import { useArchivedGradeTerms, useExportGrades, useGradeGroup, useGroupGradeMatrix, useReopenContributions } from "../hooks";
+import { unsavedAttendance, type AttendanceDrafts } from "./checkpoint-attendance";
+import { CheckpointAttendanceSection } from "./checkpoint-attendance-section";
 import { formatModeration } from "./grade-moderation-card";
 import { formatMatrixScore, parseAdjustment } from "./member-score";
 import { MemberScoreRow, type AdjustmentDraft } from "./member-score-row";
@@ -85,19 +87,27 @@ function GradeModal({
   );
   const [feedback, setFeedback] = useState<string>(() => column?.groupGrade?.feedback ?? "");
   const [drafts, setDrafts] = useState(() => savedDrafts(matrix, milestoneId));
+  const [attendanceDrafts, setAttendanceDrafts] = useState<AttendanceDrafts>({});
 
-  // Update form when data loads
+  // Reset the form when the saved grade loads or changes, by content: saving attendance also brings a
+  // new matrix, and must not wipe a score that is being typed.
+  const savedGradeKey = JSON.stringify([
+    column?.groupGrade ? String(column.groupGrade.score) : "",
+    column?.groupGrade?.feedback ?? "",
+    savedDrafts(matrix, milestoneId),
+  ]);
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    if (column?.groupGrade) {
-      setScore(String(column.groupGrade.score));
-      setFeedback(column.groupGrade.feedback ?? "");
-    } else if (column) {
-      setScore("");
-      setFeedback("");
-    }
-    setDrafts(savedDrafts(matrix, milestoneId));
-  }, [column, matrix, milestoneId]);
+    const [savedScore, savedFeedback, savedAdjustments] = JSON.parse(savedGradeKey) as [
+      string,
+      string,
+      Record<number, AdjustmentDraft>,
+    ];
+    setScore(savedScore);
+    setFeedback(savedFeedback);
+    setDrafts(savedAdjustments);
+  }, [savedGradeKey]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const gradeMutation = useGradeGroup(milestoneId, groupId);
   const reopenMutation = useReopenContributions(milestoneId, groupId);
@@ -168,6 +178,11 @@ function GradeModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // Saving the grade closes this form, which would lose the marks.
+    if (unsavedAttendance(matrix, milestoneId, attendanceDrafts).length > 0) {
+      toast.error("Save the checkpoint attendance first.");
+      return;
+    }
     if (scoreError || parsedScore === null) {
       toast.error(scoreError ?? "Enter a valid score.");
       return;
@@ -215,6 +230,18 @@ function GradeModal({
             <LoadingState title="Loading grade matrix..." />
           </div>
         ) : (
+          <div className="grid gap-6">
+          {/* Outside the form, so Enter in a note does not submit the grade. */}
+          {matrix && matrix.members.length > 0 && (
+            <CheckpointAttendanceSection
+              drafts={attendanceDrafts}
+              groupId={groupId}
+              matrix={matrix}
+              milestoneId={milestoneId}
+              onDraftsChange={setAttendanceDrafts}
+              readOnly={readOnly}
+            />
+          )}
           <form className="grid gap-6" id={formId} onSubmit={handleSubmit}>
             <div className="grid gap-4 rounded-xl border border-border bg-background p-4">
               <h4 className="m-0 text-sm font-bold text-foreground">Group Members &amp; Contributions</h4>
@@ -395,6 +422,7 @@ function GradeModal({
               )}
             </div>
           </form>
+          </div>
         )}
       {confirmingGrade && (
         <ActionConfirmDialog
@@ -763,6 +791,18 @@ export function InstructorGradingPage({
                                 <Badge tone="brand" size="sm" icon={<FileText size={12} />} className="justify-start">
                                   Submitted
                                 </Badge>
+                              )}
+
+                              {status.attendance && (
+                                <span title="Checkpoint attendance">
+                                  <Badge
+                                    className="justify-start"
+                                    size="sm"
+                                    tone={status.attendance.attended < status.attendance.total ? "warning" : "neutral"}
+                                  >
+                                    {status.attendance.attended}/{status.attendance.total} attended
+                                  </Badge>
+                                </span>
                               )}
 
                               {status.late && (

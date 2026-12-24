@@ -20,6 +20,7 @@ import {
   reopenContributions,
   updateContributions,
   respondToContributions,
+  saveCheckpointAttendance,
   saveGradeModeration,
   saveGroupQuotas,
   saveRegistrationWindow,
@@ -34,6 +35,7 @@ import type {
   HeadGroupQuery,
   RegistrationWindowDto,
   SaveGroupQuotasRequest,
+  UpsertMilestoneAttendanceRequest,
   UpsertMilestoneContributionsRequest,
   UpsertMilestoneGroupGradeRequest,
   UpsertContributionAgreementRequest,
@@ -71,6 +73,21 @@ export function useGradeGroup(milestoneId: number, groupId: number) {
         queryKey: queryKeys.grading.groupGradeMatrix(groupId),
       });
       // Invalidate instructor milestone dashboard as well
+      queryClient.invalidateQueries({
+        queryKey: [...queryKeys.dashboard.all, "instructor", "milestones"],
+      });
+    },
+  });
+}
+
+export function useSaveCheckpointAttendance(milestoneId: number, groupId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpsertMilestoneAttendanceRequest) =>
+      saveCheckpointAttendance(milestoneId, groupId, payload),
+    onSuccess: (response) => {
+      // The answer is the group's whole matrix, so the open form shows it without another request.
+      queryClient.setQueryData(queryKeys.grading.groupGradeMatrix(groupId), response);
       queryClient.invalidateQueries({
         queryKey: [...queryKeys.dashboard.all, "instructor", "milestones"],
       });

@@ -5,6 +5,7 @@ import type {
   GroupGradeMatrixDto,
   MilestoneGroupGradeDto,
   MilestoneMemberScoreDto,
+  UpsertMilestoneAttendanceRequest,
   UpsertMilestoneContributionsRequest,
   UpsertMilestoneGroupGradeRequest,
   UpsertContributionAgreementRequest,
@@ -30,6 +31,18 @@ export function gradeGroup(
 ) {
   return apiPut<ApiResponse<MilestoneGroupGradeDto>>(
     `/api/instructor/milestones/${milestoneId}/groups/${groupId}/grade`,
+    payload,
+  );
+}
+
+/** Saves who took part when the milestone was graded; the grade itself is not touched. */
+export function saveCheckpointAttendance(
+  milestoneId: number,
+  groupId: number,
+  payload: UpsertMilestoneAttendanceRequest,
+) {
+  return apiPut<ApiResponse<GroupGradeMatrixDto>>(
+    `/api/instructor/milestones/${milestoneId}/groups/${groupId}/attendance`,
     payload,
   );
 }

@@ -1,3 +1,4 @@
+import { ATTENDANCE_LABELS, ATTENDANCE_TONES } from "@/modules/mentoring";
 import { Badge, TextInput } from "@/shared/components";
 
 import type { GradeModerationSetting, MemberMilestoneScore, MemberRow } from "../types";
@@ -52,6 +53,7 @@ export function MemberScoreRow({
   const percent = milestoneScore?.contributionPercent;
   const hasContribution = typeof percent === "number" && Number.isFinite(percent);
   const decision = milestoneScore?.agreementDecision;
+  const attendance = milestoneScore?.checkpointAttendance?.status;
   const adjustment = parseAdjustment(draft.points, maxScore);
   const showScore = hasContribution && groupScore !== null && adjustment !== null;
 
@@ -69,6 +71,13 @@ export function MemberScoreRow({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          {attendance && (
+            <span title="Checkpoint attendance">
+              <Badge tone={ATTENDANCE_TONES[attendance]} size="sm">
+                {ATTENDANCE_LABELS[attendance]}
+              </Badge>
+            </span>
+          )}
           <Badge tone={hasContribution ? "brand" : "neutral"} size="sm">
             {hasContribution ? `${percent}%` : "Not submitted"}
           </Badge>
