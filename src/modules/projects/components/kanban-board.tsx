@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAuthStore } from "@/modules/auth";
 import {
   Button,
   DateTimeInput,
@@ -99,6 +100,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
   const [newBoardName, setNewBoardName] = useState("");
   const [newBoardDescription, setNewBoardDescription] = useState("");
   const [boardActionError, setBoardActionError] = useState("");
+  const [requestedMilestone, setRequestedMilestone] = useState("");
 
   // Filters state
   const [priorityFilter, setPriorityFilter] = useState<string>("");
@@ -132,6 +134,17 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const group = groupResponse?.data;
   const isReadOnly = group?.studentReadOnly ?? false;
+  const sessionEmail = useAuthStore((state) => state.session?.user.email);
+  const isLeader = Boolean(
+    sessionEmail &&
+      (group?.leader?.email === sessionEmail ||
+        group?.members.some(
+          (member) =>
+            member.email === sessionEmail && member.role === "LEADER",
+        )),
+  );
+  // Only the leader may create boards; the API rejects everyone else.
+  const canCreateBoards = isLeader && !isReadOnly;
   const taskBoards = useMemo(
     () => taskBoardsResponse?.data.filter((taskBoard) => !taskBoard.archivedAt) ?? [],
     [taskBoardsResponse?.data],
@@ -150,6 +163,19 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
       taskBoards.map((taskBoard) => [normalizeBoardName(taskBoard.name), taskBoard]),
     );
   }, [taskBoards]);
+  // What a member is told instead of having a board created for them.
+  const waitingMilestone =
+    requestedMilestone ||
+    (milestones.some((milestone) =>
+      boardsByName.has(normalizeBoardName(milestone.label)),
+    )
+      ? ""
+      : milestones[0]?.label);
+  const showWaitingNotice =
+    Boolean(group && taskBoardsResponse && waitingMilestone) &&
+    !isLeader &&
+    !isReadOnly &&
+    !boardsByName.has(normalizeBoardName(waitingMilestone));
   const customBoards = useMemo(
     () =>
       taskBoards.filter(
@@ -227,6 +253,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
     const hasLoadedBoards = Boolean(taskBoardsResponse);
 
     if (!firstMilestone || !hasLoadedGroup || !hasLoadedBoards) return;
+    if (!canCreateBoards) return;
 
     const existingBoard = boardsByName.get(
       normalizeBoardName(firstMilestone.label),
@@ -259,6 +286,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
     );
   }, [
     boardsByName,
+    canCreateBoards,
     createTaskBoardMutation,
     groupId,
     groupResponse?.data,
@@ -374,6 +402,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const handlePresetBoardClick = async (milestone: MilestonePreset) => {
     setBoardActionError("");
+    setRequestedMilestone("");
 
     const existingBoard = boardsByName.get(normalizeBoardName(milestone.label));
     if (existingBoard) {
@@ -385,6 +414,11 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
     if (isReadOnly) {
       setBoardActionError(`Term ${group?.term ?? ""} has ended — read-only.`);
+      return;
+    }
+
+    if (!canCreateBoards) {
+      setRequestedMilestone(milestone.label);
       return;
     }
 
@@ -407,6 +441,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const handleCustomBoardClick = (taskBoard: TaskBoardDto) => {
     setBoardActionError("");
+    setRequestedMilestone("");
     setActiveBoardId(taskBoard.id);
     setActiveBoardName(taskBoard.name);
     setSelectedTaskId(null);
@@ -414,7 +449,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
 
   const handleCreateCustomBoard = async (event: FormEvent) => {
     event.preventDefault();
-    if (isReadOnly) return;
+    if (!canCreateBoards) return;
     setBoardActionError("");
 
     if (!newBoardName.trim()) {
@@ -561,7 +596,13 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
                         ? "border-border bg-surface text-muted hover:border-brand-secondary/30 hover:text-foreground"
                         : "border-dashed border-border bg-surface text-muted hover:border-brand-primary hover:text-brand-primary",
                   )}
-                  title={isCreated ? "Open board" : "Create board"}
+                  title={
+                    isCreated
+                      ? "Open board"
+                      : canCreateBoards
+                        ? "Create board"
+                        : "Not opened yet"
+                  }
                 >
                   <span
                     className={cn(
@@ -596,7 +637,7 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
                 </button>
               );
             })}
-            {!isReadOnly && <button
+            {canCreateBoards && <button
               type="button"
               title="Add board"
               onClick={() => {
@@ -634,6 +675,15 @@ export function KanbanBoard({ groupId }: KanbanBoardProps) {
         {boardActionError && (
           <p className="mt-3 mb-0 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {boardActionError}
+          </p>
+        )}
+        {showWaitingNotice && (
+          <p
+            className="mt-3 mb-0 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted"
+            role="status"
+          >
+            {waitingMilestone} has not been opened yet. Your group leader can
+            open it from this page.
           </p>
         )}
       </div>
