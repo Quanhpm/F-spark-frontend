@@ -294,8 +294,8 @@ export type RegistrationWindowDto = CourseHeadScope & {
   closesAt: string | null;
 };
 
-/** REGISTERED: the registered instructor does not supervise the group (yet). */
-export type HeadGroupFilter = "ALL" | "UNASSIGNED" | "OVER_QUOTA" | "REGISTERED" | "NOT_REGISTERED";
+/** NOT_PREFERRED: the group has an instructor, but not the one it registered. */
+export type HeadGroupFilter = "ALL" | "UNASSIGNED" | "OVER_QUOTA" | "NOT_PREFERRED" | "NOT_REGISTERED";
 
 export type HeadGroupQuery = CourseHeadScope & {
   filter?: HeadGroupFilter;

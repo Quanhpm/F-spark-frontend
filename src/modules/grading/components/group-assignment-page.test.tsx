@@ -306,8 +306,8 @@ describe("GroupAssignmentPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show the 1 groups that registered HoangPG" }));
     expect(lastQuery()).toMatchObject({ filter: "ALL", registeredInstructorId: 3 });
     expect(lastQuery().instructorId).toBeUndefined();
-    fireEvent.click(screen.getByRole("button", { name: "Registration not granted" }));
-    expect(lastQuery()).toMatchObject({ filter: "REGISTERED", page: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Not their preferred instructor" }));
+    expect(lastQuery()).toMatchObject({ filter: "NOT_PREFERRED", page: 0 });
     expect(lastQuery().registeredInstructorId).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Not registered" }));
     expect(lastQuery().filter).toBe("NOT_REGISTERED");

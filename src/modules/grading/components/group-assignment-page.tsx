@@ -153,7 +153,7 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
     { label: "All", value: "ALL" },
     { label: quotas ? `No instructor (${quotas.unassignedGroups})` : "No instructor", value: "UNASSIGNED" },
     { label: "Over quota", value: "OVER_QUOTA" },
-    { label: "Registration not granted", value: "REGISTERED" },
+    { label: "Not their preferred instructor", value: "NOT_PREFERRED" },
     { label: "Not registered", value: "NOT_REGISTERED" },
   ];
 
@@ -238,8 +238,8 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
                   ? "Every group has an instructor."
                   : filter === "OVER_QUOTA" && !debouncedSearch
                     ? "No instructor supervises more groups than their quota."
-                    : filter === "REGISTERED" && !debouncedSearch
-                      ? "No registration is waiting."
+                    : filter === "NOT_PREFERRED" && !debouncedSearch
+                      ? "No group has an instructor other than the one it registered."
                       : "Try another search or filter."
               }
               icon={<Users size={22} />}
