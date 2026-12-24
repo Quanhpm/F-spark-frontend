@@ -32,7 +32,7 @@ function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
-/** The members' FAP lecturers with how many members each teaches, most first: "ThanhNTL2 ×3, AnTC4 ×2". */
+/** The members' FAP lecturers with how many members each teaches, most first: "ThanhNTL2 (3 students), AnTC4 (1 student)". */
 export function summarizeLecturers(group: HeadGroupDto) {
   const counts = new Map<string, number>();
   for (const member of group.members) {
@@ -41,7 +41,7 @@ export function summarizeLecturers(group: HeadGroupDto) {
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([code, count]) => `${code}\u00a0×${count}`)
+    .map(([code, count]) => `${code} (${count}\u00a0${count === 1 ? "student" : "students"})`)
     .join(", ");
 }
 
