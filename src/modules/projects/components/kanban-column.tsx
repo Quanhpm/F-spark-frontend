@@ -7,6 +7,8 @@ import { CheckCircle2, MoreHorizontal, Plus } from "lucide-react";
 
 type KanbanColumnProps = {
   readOnly?: boolean;
+  /** Only the group leader may create tasks. */
+  canAddTasks: boolean;
   status: TaskStatus;
   label: string;
   isMoving: boolean;
@@ -20,6 +22,7 @@ type KanbanColumnProps = {
 
 export function KanbanColumn({
   readOnly = false,
+  canAddTasks,
   status,
   label,
   isMoving,
@@ -96,7 +99,7 @@ export function KanbanColumn({
         </div>
 
         <div className="flex items-center gap-1">
-          {!readOnly && <button
+          {canAddTasks && <button
             type="button"
             onClick={() => onAddTaskClick(status)}
             className="flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground min-[761px]:size-7"
@@ -117,17 +120,20 @@ export function KanbanColumn({
         {tasks.length === 0 ? (
           <button
             type="button"
-            onClick={() => !readOnly && onAddTaskClick(status)}
-            className="grid min-h-[132px] place-items-center rounded-2xl border border-dashed border-border/60 bg-surface/35 px-4 py-8 text-center transition-colors hover:border-brand-secondary/40 hover:bg-surface/70"
+            disabled={!canAddTasks}
+            onClick={() => onAddTaskClick(status)}
+            className="grid min-h-[132px] place-items-center rounded-2xl border border-dashed border-border/60 bg-surface/35 px-4 py-8 text-center transition-colors enabled:hover:border-brand-secondary/40 enabled:hover:bg-surface/70"
           >
             <span className="grid gap-2">
               <CheckCircle2 className="mx-auto size-6 text-border" />
               <span className="text-sm font-bold text-muted">
                 No tasks in stage
               </span>
-              <span className="text-xs font-extrabold text-brand-primary">
-                {readOnly ? "No tasks in this stage" : "+ Create a task"}
-              </span>
+              {canAddTasks && (
+                <span className="text-xs font-extrabold text-brand-primary">
+                  + Create a task
+                </span>
+              )}
             </span>
           </button>
         ) : (

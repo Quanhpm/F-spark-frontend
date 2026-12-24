@@ -62,7 +62,7 @@ const board = (id: number, name: string, defaultBoard = false) => ({
   name,
 });
 
-describe("KanbanBoard board creation", () => {
+describe("KanbanBoard creation rights", () => {
   beforeEach(() => {
     mocks.boards = [board(1, "Default", true)];
     mocks.createBoard.mockReset();
@@ -125,6 +125,21 @@ describe("KanbanBoard board creation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Checkpoint 1" }));
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("offers task creation to the leader only", () => {
+    const { unmount } = render(<KanbanBoard groupId={7} />);
+    expect(screen.getByRole("button", { name: "New Task" })).toBeInTheDocument();
+    expect(screen.getByTitle("Add task to To Do")).toBeInTheDocument();
+    expect(screen.getAllByText("+ Create a task")).toHaveLength(5);
+    unmount();
+
+    mocks.email = "member@example.com";
+    render(<KanbanBoard groupId={7} />);
+    expect(screen.queryByRole("button", { name: "New Task" })).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Add task to To Do")).not.toBeInTheDocument();
+    expect(screen.queryByText("+ Create a task")).not.toBeInTheDocument();
+    expect(screen.getAllByText("No tasks in stage")).toHaveLength(5);
   });
 
   it("creates nothing in an ended term", () => {
