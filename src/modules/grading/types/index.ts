@@ -369,6 +369,52 @@ export type HeadGroupDto = {
   members: HeadGroupMemberDto[];
 };
 
+/** A student of the course without a group. */
+export type UngroupedStudentDto = {
+  studentId: number;
+  studentCode: string;
+  fullName: string;
+  email: string;
+  major: string | null;
+  /** Null when no FAP class of the course is known. */
+  fapClass: string | null;
+  fapLecturerCode: string | null;
+};
+
+export type UngroupedStudentsQuery = CourseHeadScope & {
+  includeWithoutClass?: boolean;
+  search?: string;
+  page?: number;
+  size?: number;
+};
+
+export type CreateGroupByHeadRequest = CourseHeadScope & {
+  name: string;
+  studentIds: number[];
+  leaderId: number;
+};
+
+export type AddMembersByHeadRequest = {
+  studentIds: number[];
+  /** One per student and graded milestone. */
+  shares: Array<{ studentId: number; milestoneId: number; contributionPercent: number }>;
+};
+
+/** A group after the head of subject created it or changed its members; memberCount 0 means it was deleted. */
+export type HeadGroupMembershipDto = {
+  groupId: number;
+  groupNo: string;
+  name: string;
+  memberCount: number;
+};
+
+export type GroupGradedMilestoneDto = {
+  milestoneId: number;
+  title: string;
+  groupScore: number;
+  maxScore: number;
+};
+
 export type MilestoneWorkDto = {
   title: string;
   graded: boolean;

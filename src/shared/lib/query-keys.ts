@@ -169,6 +169,9 @@ export const queryKeys = {
     registrationWindow: (term: string, courseCode: string) =>
       [...queryKeys.grading.all, "registration-window", term, courseCode] as const,
     headGroups: (query: object) => [...queryKeys.grading.all, "head-groups", query] as const,
+    headUngroupedStudents: (query: object) => [...queryKeys.grading.all, "head-ungrouped", query] as const,
+    headGradedMilestones: (groupId: number | null) =>
+      [...queryKeys.grading.all, "head-groups", groupId, "graded-milestones"] as const,
     headAssignmentPreview: (groupId: number, instructorId: number | null) =>
       [...queryKeys.grading.all, "head-groups", groupId, "preview", instructorId] as const,
     milestoneContributions: (groupId: number, milestoneId: number) =>

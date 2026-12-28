@@ -1,8 +1,10 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/lib";
 import {
+  addMembersAsHead,
   assignCourseHead,
   assignInstructorAsHead,
+  createGroupAsHead,
   exportCourseGrades,
   exportGrades,
   getCourseHeads,
@@ -11,12 +13,15 @@ import {
   getHeadGradingProgress,
   getGradeModeration,
   getGradingProgress,
+  getGroupGradedMilestones,
   getGroupGradeMatrix,
   getRegistrationWindow,
   gradeGroup,
   listArchivedGradeTerms,
   listHeadGroups,
+  listUngroupedCourseStudents,
   previewGroupInstructor,
+  removeMemberAsHead,
   reopenContributions,
   updateContributions,
   respondToContributions,
@@ -28,7 +33,9 @@ import {
   unassignInstructorAsHead,
 } from "../api";
 import type {
+  AddMembersByHeadRequest,
   CourseHeadScope,
+  CreateGroupByHeadRequest,
   ExportGradesQuery,
   GradeModerationScope,
   GradeModerationSetting,
@@ -38,6 +45,7 @@ import type {
   UpsertMilestoneAttendanceRequest,
   UpsertMilestoneContributionsRequest,
   UpsertMilestoneGroupGradeRequest,
+  UngroupedStudentsQuery,
   UpsertContributionAgreementRequest,
 } from "../types";
 
@@ -289,6 +297,30 @@ export function useHeadGroups(query: Omit<HeadGroupQuery, "page" | "size">) {
   });
 }
 
+export function useUngroupedCourseStudents(query: Omit<UngroupedStudentsQuery, "page" | "size">) {
+  return useInfiniteQuery({
+    getNextPageParam: (lastPage: Awaited<ReturnType<typeof listUngroupedCourseStudents>>) =>
+      lastPage.data.hasNext ? lastPage.data.number + 1 : undefined,
+    initialPageParam: 0,
+    placeholderData: keepPreviousData,
+    queryFn: ({ pageParam }) => listUngroupedCourseStudents({ ...query, page: pageParam, size: 20 }),
+    queryKey: queryKeys.grading.headUngroupedStudents(query),
+    retry: false,
+  });
+}
+
+/** What a student added to the group needs a share of; asked each time, as grading goes on meanwhile. */
+export function useGroupGradedMilestones(groupId: number | null) {
+  return useQuery({
+    enabled: groupId !== null,
+    gcTime: 0,
+    queryFn: () => getGroupGradedMilestones(groupId!),
+    queryKey: queryKeys.grading.headGradedMilestones(groupId),
+    retry: false,
+    staleTime: 0,
+  });
+}
+
 /** Asked each time an instructor is chosen: groups and grades may have changed since. */
 export function useGroupInstructorPreview(groupId: number, instructorId: number | null) {
   return useQuery({
@@ -301,7 +333,7 @@ export function useGroupInstructorPreview(groupId: number, instructorId: number 
   });
 }
 
-function useInvalidateGroupInstructor() {
+function useInvalidateHeadGroups() {
   const queryClient = useQueryClient();
   return () => {
     for (const queryKey of [
@@ -316,7 +348,7 @@ function useInvalidateGroupInstructor() {
 }
 
 export function useAssignInstructorAsHead() {
-  const invalidate = useInvalidateGroupInstructor();
+  const invalidate = useInvalidateHeadGroups();
   return useMutation({
     mutationFn: ({ allowOverQuota, groupId, instructorId }: {
       allowOverQuota: boolean;
@@ -328,9 +360,33 @@ export function useAssignInstructorAsHead() {
 }
 
 export function useUnassignInstructorAsHead() {
-  const invalidate = useInvalidateGroupInstructor();
+  const invalidate = useInvalidateHeadGroups();
   return useMutation({
     mutationFn: (groupId: number) => unassignInstructorAsHead(groupId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateGroupAsHead() {
+  const invalidate = useInvalidateHeadGroups();
+  return useMutation({
+    mutationFn: (payload: CreateGroupByHeadRequest) => createGroupAsHead(payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddMembersAsHead() {
+  const invalidate = useInvalidateHeadGroups();
+  return useMutation({
+    mutationFn: ({ groupId, ...payload }: AddMembersByHeadRequest & { groupId: number }) => addMembersAsHead(groupId, payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveMemberAsHead() {
+  const invalidate = useInvalidateHeadGroups();
+  return useMutation({
+    mutationFn: ({ groupId, studentId }: { groupId: number; studentId: number }) => removeMemberAsHead(groupId, studentId),
     onSuccess: invalidate,
   });
 }

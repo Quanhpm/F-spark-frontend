@@ -22,6 +22,12 @@ import type {
   InstructorAssignmentPreviewDto,
   RegistrationWindowDto,
   SaveGroupQuotasRequest,
+  AddMembersByHeadRequest,
+  CreateGroupByHeadRequest,
+  GroupGradedMilestoneDto,
+  HeadGroupMembershipDto,
+  UngroupedStudentDto,
+  UngroupedStudentsQuery,
 } from "../types";
 
 export function gradeGroup(
@@ -151,6 +157,27 @@ export function saveRegistrationWindow(payload: RegistrationWindowDto) {
 
 export function listHeadGroups(query: HeadGroupQuery) {
   return apiGet<ApiResponse<PageResponse<HeadGroupDto>>>("/api/instructor/head/groups", { query });
+}
+
+export function listUngroupedCourseStudents(query: UngroupedStudentsQuery) {
+  return apiGet<ApiResponse<PageResponse<UngroupedStudentDto>>>("/api/instructor/head/ungrouped-students", { query });
+}
+
+export function createGroupAsHead(payload: CreateGroupByHeadRequest) {
+  return apiPost<ApiResponse<HeadGroupMembershipDto>>("/api/instructor/head/groups", payload);
+}
+
+export function getGroupGradedMilestones(groupId: number) {
+  return apiGet<ApiResponse<GroupGradedMilestoneDto[]>>(`/api/instructor/head/groups/${groupId}/graded-milestones`);
+}
+
+/** Adds all of the students or none. */
+export function addMembersAsHead(groupId: number, payload: AddMembersByHeadRequest) {
+  return apiPost<ApiResponse<HeadGroupMembershipDto>>(`/api/instructor/head/groups/${groupId}/members`, payload);
+}
+
+export function removeMemberAsHead(groupId: number, studentId: number) {
+  return apiDelete<ApiResponse<HeadGroupMembershipDto>>(`/api/instructor/head/groups/${groupId}/members/${studentId}`);
 }
 
 export function previewGroupInstructor(groupId: number, instructorId: number) {

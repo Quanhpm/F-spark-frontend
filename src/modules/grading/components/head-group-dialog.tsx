@@ -1,6 +1,6 @@
 "use client";
 
-import { TriangleAlert, UserMinus } from "lucide-react";
+import { TriangleAlert, UserMinus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,9 @@ import { ApiError } from "@/shared/lib";
 
 import {
   useAssignInstructorAsHead,
+  useGroupGradedMilestones,
   useGroupInstructorPreview,
+  useRemoveMemberAsHead,
   useUnassignInstructorAsHead,
 } from "../hooks";
 import type { HeadGroupDto, HeadGroupMemberDto, InstructorGroupLoad, MilestoneWorkDto } from "../types";
@@ -69,9 +71,13 @@ export function HeadGroupDialog({
   const [instructorId, setInstructorId] = useState<number | null>(null);
   const [allowOverQuota, setAllowOverQuota] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [leaving, setLeaving] = useState<HeadGroupMemberDto | null>(null);
   const previewQuery = useGroupInstructorPreview(group.id, instructorId);
   const assignMutation = useAssignInstructorAsHead();
   const unassignMutation = useUnassignInstructorAsHead();
+  const removeMemberMutation = useRemoveMemberAsHead();
+  // Members can be taken out only until the first grade.
+  const gradedMilestones = useGroupGradedMilestones(group.id).data?.data;
   const preview = instructorId === null ? undefined : previewQuery.data?.data;
 
   const lecturerIds = new Set(group.members.map((member) => member.fapLecturerId));
@@ -119,6 +125,28 @@ export function HeadGroupDialog({
           onClose();
         }}
         title="Take this group back?"
+      />
+    );
+  }
+
+  if (leaving) {
+    return (
+      <ActionConfirmDialog
+        confirmLabel="Remove"
+        description={
+          group.members.length === 1
+            ? `${leaving.fullName} is the last member, so ${group.name} is deleted as well.`
+            : `${leaving.fullName} leaves ${group.name} at once and is notified, as are the group's leader and instructor.${
+              leaving.role === "LEADER" ? " The member who joined first becomes the new leader." : ""}`
+        }
+        onClose={() => setLeaving(null)}
+        onConfirm={async () => {
+          await removeMemberMutation.mutateAsync({ groupId: group.id, studentId: leaving.studentId });
+          toast.success(`${leaving.fullName} is no longer in ${group.name}.`);
+          onClose();
+        }}
+        pendingLabel="Removing..."
+        title="Remove this member?"
       />
     );
   }
@@ -226,17 +254,34 @@ export function HeadGroupDialog({
 
         <section className="grid gap-2">
           <h3 className="m-0 text-sm font-bold text-foreground">Members and their FAP lecturers</h3>
+          {gradedMilestones && gradedMilestones.length > 0 && (
+            <p className="m-0 text-xs text-muted">This group is already graded, so its members can no longer be removed.</p>
+          )}
           <ul className="m-0 grid list-none divide-y divide-border rounded-xl border border-border p-0">
             {group.members.map((member) => (
-              <li className="grid min-w-0 gap-1 px-3 py-2.5" key={member.studentId}>
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 break-words text-sm font-semibold text-foreground">{member.fullName}</span>
-                  {member.role === "LEADER" && <Badge size="sm" tone="brand">Leader</Badge>}
-                </span>
-                <FapLecturer member={member} />
-                <span className="text-xs break-words text-muted">
-                  {[member.studentCode, member.email, member.major].filter(Boolean).join(" · ")}
-                </span>
+              <li className="flex min-w-0 items-start justify-between gap-3 px-3 py-2.5" key={member.studentId}>
+                <div className="grid min-w-0 gap-1">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 break-words text-sm font-semibold text-foreground">{member.fullName}</span>
+                    {member.role === "LEADER" && <Badge size="sm" tone="brand">Leader</Badge>}
+                  </span>
+                  <FapLecturer member={member} />
+                  <span className="text-xs break-words text-muted">
+                    {[member.studentCode, member.email, member.major].filter(Boolean).join(" · ")}
+                  </span>
+                </div>
+                {gradedMilestones?.length === 0 && (
+                  <Button
+                    aria-label={`Remove ${member.fullName}`}
+                    className="shrink-0"
+                    icon={<X size={14} />}
+                    onClick={() => setLeaving(member)}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Remove
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

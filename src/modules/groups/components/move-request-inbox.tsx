@@ -11,11 +11,11 @@ import {
   Card,
   CardContent,
   CardHeader,
-  TextInput,
 } from "@/shared/components";
 
 import { useApproveMoveRequest, useMoveRequestInbox, useRejectMoveRequest } from "../hooks";
 import type { GroupMoveRequestDto } from "../types/membership.types";
+import { ContributionShareField, parsePercent } from "./contribution-share-field";
 import { MoveRequestSteps } from "./move-request-steps";
 import { textareaClassName } from "./move-request-text";
 
@@ -76,18 +76,6 @@ export function MoveRequestInbox() {
   );
 }
 
-/** The share typed in, or null while it is not a percentage from 0 to 100 with at most two decimals. */
-function parsePercent(value: string) {
-  const text = value.trim().replace(",", ".");
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return null;
-  const percent = Number(text);
-  return percent <= 100 ? percent : null;
-}
-
-function formatScore(value: number) {
-  return new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(value);
-}
-
 function ApproveDialog({ onClose, request }: { onClose: () => void; request: GroupMoveRequestDto }) {
   const approveMutation = useApproveMoveRequest();
   const milestones = request.gradedMilestones;
@@ -133,35 +121,16 @@ function ApproveDialog({ onClose, request }: { onClose: () => void; request: Gro
             The group is already graded for {milestones.length === 1 ? "this checkpoint" : "these checkpoints"}. Enter
             the student&apos;s contribution: their score is the group score × this percentage, before any moderation.
           </p>
-          {milestones.map((milestone) => {
-            const percent = parsePercent(percents[milestone.milestoneId]);
-            return (
-              <div
-                className="grid grid-cols-[minmax(0,1fr)_120px] items-start gap-3 rounded-xl border border-border bg-background p-3"
-                key={milestone.milestoneId}
-              >
-                <div className="grid min-w-0 gap-1">
-                  <span className="text-sm font-semibold break-words text-foreground">{milestone.title}</span>
-                  <span className="text-xs text-muted">
-                    Group score {formatScore(milestone.groupScore)} / {formatScore(milestone.maxScore)}
-                  </span>
-                  <span aria-live="polite" className="text-xs font-semibold text-foreground">
-                    {percent === null
-                      ? "Enter 0 to 100"
-                      : `Student gets ${formatScore((milestone.groupScore * percent) / 100)} (${percent}%)`}
-                  </span>
-                </div>
-                <TextInput
-                  aria-label={`Contribution for ${milestone.title}, percent`}
-                  inputMode="decimal"
-                  onChange={(event) =>
-                    setPercents((current) => ({ ...current, [milestone.milestoneId]: event.target.value }))}
-                  placeholder="%"
-                  value={percents[milestone.milestoneId]}
-                />
-              </div>
-            );
-          })}
+          {milestones.map((milestone) => (
+            <ContributionShareField
+              groupScore={milestone.groupScore}
+              key={milestone.milestoneId}
+              maxScore={milestone.maxScore}
+              onChange={(value) => setPercents((current) => ({ ...current, [milestone.milestoneId]: value }))}
+              title={milestone.title}
+              value={percents[milestone.milestoneId]}
+            />
+          ))}
         </div>
       )}
     </ActionConfirmDialog>

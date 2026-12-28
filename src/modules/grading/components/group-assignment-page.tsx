@@ -23,6 +23,7 @@ import type { CourseHeadScope, HeadGroupDto, HeadGroupFilter, InstructorGroupLoa
 import { GroupQuotaCard } from "./group-quota-card";
 import { HeadGroupDialog } from "./head-group-dialog";
 import { RegistrationWindowCard } from "./registration-window-card";
+import { UngroupedStudentsCard } from "./ungrouped-students-card";
 
 const GROUPS_ID = "head-groups";
 const headCellClassName = "py-2 pr-3 font-medium";
@@ -95,7 +96,7 @@ export function GroupAssignmentPage() {
             )}
           </>
         }
-        description="Limit how many groups each instructor takes, and assign or reassign any group of your course during the term."
+        description="Limit how many groups each instructor takes, assign or reassign any group of your course during the term, and find a group for students without one."
         eyebrow={`Head of subject · ${courseCode}${term ? ` · ${term}` : ""}`}
         title="Group assignment"
       />
@@ -172,6 +173,10 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   function showGroupsOf(load: InstructorGroupLoad, registered: boolean) {
     setFilter("ALL");
     setInstructor({ load, registered });
+    scrollToGroups();
+  }
+
+  function scrollToGroups() {
     document.getElementById(GROUPS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -191,9 +196,18 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
         <EmptyState description={errorMessage(quotasQuery.error)} title="Unable to load the quotas" />
       )}
 
+      <UngroupedStudentsCard
+        {...scope}
+        onGroupCreated={() => {
+          setSearch("");
+          chooseFilter("UNASSIGNED");
+          scrollToGroups();
+        }}
+      />
+
       <Card className="scroll-mt-4" id={GROUPS_ID}>
         <CardHeader
-          description="Open a group to see its members with their FAP lecturers and to choose its instructor."
+          description="Open a group to choose its instructor, see its members with their FAP lecturers, or take a member out."
           title="Groups"
         />
         <CardContent className="grid gap-4">

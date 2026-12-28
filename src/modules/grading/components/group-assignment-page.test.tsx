@@ -16,11 +16,13 @@ const mocks = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
   groupQueries: [] as HeadGroupQuery[],
   groups: [] as HeadGroupDto[],
+  gradedMilestones: [] as unknown[],
   hasNextPage: false,
   nextPageError: null as Error | null,
   observerCallbacks: [] as Array<(entries: Array<{ isIntersecting: boolean }>) => void>,
   preview: null as InstructorAssignmentPreviewDto | null,
   quotas: null as CourseGroupQuotasDto | null,
+  removeMember: vi.fn(),
   save: vi.fn(),
   saveWindow: vi.fn(),
   unassign: vi.fn(),
@@ -33,6 +35,12 @@ vi.mock("@/modules/feedback", () => ({
   useAvailableAcademicTerms: () => ({ data: { data: [{ code: "FA26" }] }, isLoading: false }),
 }));
 
+vi.mock("./ungrouped-students-card", () => ({
+  UngroupedStudentsCard: ({ onGroupCreated }: { onGroupCreated: () => void }) => (
+    <button onClick={onGroupCreated} type="button">Group was created</button>
+  ),
+}));
+
 vi.mock("../hooks", () => ({
   useAssignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.assign }),
   useGroupInstructorPreview: (_groupId: number, instructorId: number | null) => ({
@@ -41,6 +49,7 @@ vi.mock("../hooks", () => ({
     isFetching: false,
     refetch: vi.fn(),
   }),
+  useGroupGradedMilestones: () => ({ data: { data: mocks.gradedMilestones } }),
   useGroupQuotas: () => ({ data: { data: mocks.quotas }, isLoading: false }),
   useHeadGroups: (query: HeadGroupQuery) => {
     mocks.groupQueries.push(query);
@@ -58,6 +67,7 @@ vi.mock("../hooks", () => ({
   },
   useHeadedCourses: () => ({ data: { data: mocks.courses }, isLoading: false }),
   useRegistrationWindow: () => ({ data: { data: mocks.window }, isError: false }),
+  useRemoveMemberAsHead: () => ({ mutateAsync: mocks.removeMember }),
   useSaveGroupQuotas: () => ({ isPending: false, mutateAsync: mocks.save }),
   useSaveRegistrationWindow: () => ({ isPending: false, mutateAsync: mocks.saveWindow }),
   useUnassignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.unassign }),
@@ -107,6 +117,8 @@ describe("GroupAssignmentPage", () => {
     mocks.unassign.mockResolvedValue({});
     mocks.courses = ["EXE101"];
     mocks.groupQueries = [];
+    mocks.gradedMilestones = [];
+    mocks.removeMember.mockResolvedValue({});
     mocks.hasNextPage = false;
     mocks.nextPageError = null;
     mocks.observerCallbacks = [];
@@ -285,6 +297,30 @@ describe("GroupAssignmentPage", () => {
     expect(mocks.unassign).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take back" }));
     await waitFor(() => expect(mocks.unassign).toHaveBeenCalledWith(70));
+  });
+
+  it("removes a member after confirmation, until the group is graded", async () => {
+    const { unmount } = render(<GroupAssignmentPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Student 2" }));
+    expect(mocks.removeMember).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(mocks.removeMember).toHaveBeenCalledWith({ groupId: 70, studentId: 2 }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    unmount();
+
+    mocks.gradedMilestones = [{ groupScore: 8, maxScore: 10, milestoneId: 5, title: "Checkpoint 1" }];
+    render(<GroupAssignmentPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Assign Open Team" }));
+    expect(screen.queryByRole("button", { name: "Remove Student 2" })).not.toBeInTheDocument();
+    expect(screen.getByText(/its members can no longer be removed/)).toBeInTheDocument();
+  });
+
+  it("shows groups without an instructor after one was created", () => {
+    render(<GroupAssignmentPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Not registered" }));
+    fireEvent.click(screen.getByRole("button", { name: "Group was created" }));
+    expect(lastQuery()).toMatchObject({ filter: "UNASSIGNED" });
   });
 
   it("opens registration with a Vietnam-time deadline and closes it", async () => {

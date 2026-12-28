@@ -3,6 +3,7 @@ export * from "./components";
 export * from "./hooks";
 export * from "./stores";
 export type * from "./types";
+export { MAX_GROUP_MEMBERS } from "./types";
 export {
   getGroupMentors,
   isMeetingOwnedByCurrentMentor,
