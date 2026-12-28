@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   saveWindow: vi.fn(),
   unassign: vi.fn(),
+  ungrouped: 0,
   window: null as RegistrationWindowDto | null,
 }));
 
@@ -70,6 +71,7 @@ vi.mock("../hooks", () => ({
   useRemoveMemberAsHead: () => ({ mutateAsync: mocks.removeMember }),
   useSaveGroupQuotas: () => ({ isPending: false, mutateAsync: mocks.save }),
   useSaveRegistrationWindow: () => ({ isPending: false, mutateAsync: mocks.saveWindow }),
+  useUngroupedCourseStudents: () => ({ data: { pages: [{ data: { content: [], totalElements: mocks.ungrouped } }] } }),
   useUnassignInstructorAsHead: () => ({ isPending: false, mutateAsync: mocks.unassign }),
 }));
 
@@ -104,6 +106,7 @@ function member(studentId: number, overrides = {}) {
   };
 }
 
+const openTab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
 const lastQuery = () => mocks.groupQueries[mocks.groupQueries.length - 1];
 
 describe("GroupAssignmentPage", () => {
@@ -118,6 +121,7 @@ describe("GroupAssignmentPage", () => {
     mocks.courses = ["EXE101"];
     mocks.groupQueries = [];
     mocks.gradedMilestones = [];
+    mocks.ungrouped = 0;
     mocks.removeMember.mockResolvedValue({});
     mocks.hasNextPage = false;
     mocks.nextPageError = null;
@@ -173,6 +177,22 @@ describe("GroupAssignmentPage", () => {
     ];
   });
 
+  it("shows one section at a time and keeps unsaved quotas when changing tabs", () => {
+    mocks.ungrouped = 3;
+    render(<GroupAssignmentPage />);
+    expect(screen.getByRole("tab", { name: "Groups" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Students without a group.*3/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save quotas" })).not.toBeInTheDocument();
+
+    openTab(/Quotas/);
+    expect(screen.queryByRole("button", { name: "Assign Open Team" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Quota of AnTC4"), { target: { value: "17" } });
+    openTab(/^Groups$/);
+    expect(screen.getByRole("button", { name: "Assign Open Team" })).toBeInTheDocument();
+    openTab(/Quotas/);
+    expect(screen.getByLabelText("Quota of AnTC4")).toHaveValue("17");
+  });
+
   it("is only for the head of a subject", () => {
     mocks.courses = [];
     render(<GroupAssignmentPage />);
@@ -181,6 +201,7 @@ describe("GroupAssignmentPage", () => {
 
   it("fills in the suggested quotas and saves the edited ones", async () => {
     render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
     expect(screen.getByText(/No instructor matches the lecturer of SE1999/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save quotas" })).toBeDisabled();
     // Nothing to do with the course yet.
@@ -207,6 +228,7 @@ describe("GroupAssignmentPage", () => {
 
   it("saves no quota for instructors left empty, who then have no limit", async () => {
     render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
     fireEvent.change(screen.getByLabelText("Quota of ThanhNTL2"), { target: { value: "23" } });
     expect(screen.queryByText(/groups without room/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Quota of AnTC4")).toHaveAttribute("placeholder", "No limit");
@@ -223,6 +245,7 @@ describe("GroupAssignmentPage", () => {
     mocks.quotas = { ...mocks.quotas!, limited: true };
     mocks.quotas.instructors[1].maxGroups = 14;
     render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
 
     expect(screen.getByText("2 over quota")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show the 16 groups of AnTC4" }));
@@ -319,12 +342,16 @@ describe("GroupAssignmentPage", () => {
   it("shows groups without an instructor after one was created", () => {
     render(<GroupAssignmentPage />);
     fireEvent.click(screen.getByRole("button", { name: "Not registered" }));
+    openTab(/Students without a group/);
+    expect(screen.queryByRole("button", { name: "Assign Open Team" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Group was created" }));
+    expect(screen.getByRole("tab", { name: "Groups" })).toHaveAttribute("aria-selected", "true");
     expect(lastQuery()).toMatchObject({ filter: "UNASSIGNED" });
   });
 
   it("opens registration with a Vietnam-time deadline and closes it", async () => {
     const { unmount } = render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
     fireEvent.change(screen.getByLabelText("Deadline (optional)"), { target: { value: "2020-01-01T08:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Open registration" }));
     expect(screen.getByText("Choose a deadline in the future.")).toBeInTheDocument();
@@ -342,6 +369,7 @@ describe("GroupAssignmentPage", () => {
 
     mocks.window = { ...mocks.window!, closesAt: "2098-12-31T23:30:00Z", open: true };
     render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
     expect(screen.getByLabelText("Deadline (optional)")).toHaveValue("2099-01-01T06:30");
     expect(screen.getByText(/Open until 1 Jan 2099, 06:30/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save deadline" })).toBeDisabled();
@@ -360,6 +388,7 @@ describe("GroupAssignmentPage", () => {
       registeredInstructorName: "Name HoangPG",
     };
     render(<GroupAssignmentPage />);
+    openTab(/Quotas/);
 
     fireEvent.click(screen.getByRole("button", { name: "Show the 1 groups that registered HoangPG" }));
     expect(lastQuery()).toMatchObject({ filter: "ALL", registeredInstructorId: 3 });

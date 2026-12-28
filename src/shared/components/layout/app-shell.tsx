@@ -80,7 +80,7 @@ type NavGroup = {
 
 type NavEntry = NavItem | NavGroup;
 
-const ADMIN_VERSION_LABEL = "Version 26" as const;
+const ADMIN_VERSION_LABEL = "Version 27" as const;
 
 function AdminVersionBadge() {
   return (

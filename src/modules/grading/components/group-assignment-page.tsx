@@ -1,7 +1,7 @@
 "use client";
 
-import { LoaderCircle, Search, Users, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { LoaderCircle, Search, SlidersHorizontal, UserPlus, Users, X } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAvailableAcademicTerms } from "@/modules/feedback";
 import {
@@ -18,14 +18,17 @@ import {
 } from "@/shared/components";
 import { ApiError, cn } from "@/shared/lib";
 
-import { useGroupQuotas, useHeadGroups, useHeadedCourses } from "../hooks";
+import { useGroupQuotas, useHeadGroups, useHeadedCourses, useUngroupedCourseStudents } from "../hooks";
 import type { CourseHeadScope, HeadGroupDto, HeadGroupFilter, InstructorGroupLoad } from "../types";
 import { GroupQuotaCard } from "./group-quota-card";
 import { HeadGroupDialog } from "./head-group-dialog";
 import { RegistrationWindowCard } from "./registration-window-card";
 import { UngroupedStudentsCard } from "./ungrouped-students-card";
 
-const GROUPS_ID = "head-groups";
+type AssignmentTab = "groups" | "settings" | "ungrouped";
+
+const TABS_ID = "head-assignment-tabs";
+const panelId = (tab: AssignmentTab) => `head-assignment-${tab}`;
 const headCellClassName = "py-2 pr-3 font-medium";
 
 function errorMessage(error: unknown) {
@@ -52,6 +55,7 @@ export function GroupAssignmentPage() {
   const terms = (termsQuery.data?.data ?? []).map((item) => item.code);
   const [courseChoice, setCourseChoice] = useState<string | null>(null);
   const [termChoice, setTermChoice] = useState<string | null>(null);
+  const [tab, setTab] = useState<AssignmentTab>("groups");
   const courseCode = courseChoice && courses.includes(courseChoice) ? courseChoice : courses[0] ?? "";
   const term = termChoice && terms.includes(termChoice) ? termChoice : terms[0] ?? "";
 
@@ -96,12 +100,17 @@ export function GroupAssignmentPage() {
             )}
           </>
         }
-        description="Limit how many groups each instructor takes, assign or reassign any group of your course during the term, and find a group for students without one."
+        description="Assign the groups of your course to instructors, find a group for students without one, and limit how many groups each instructor takes."
         eyebrow={`Head of subject · ${courseCode}${term ? ` · ${term}` : ""}`}
         title="Group assignment"
       />
       {term ? (
-        <GroupAssignmentWorkspace courseCode={courseCode} key={`${term}-${courseCode}`} term={term} />
+        <GroupAssignmentWorkspace
+          key={`${term}-${courseCode}`}
+          onTabChange={setTab}
+          scope={{ courseCode, term }}
+          tab={tab}
+        />
       ) : (
         <EmptyState
           description="Groups can be assigned while an academic term is open."
@@ -112,7 +121,11 @@ export function GroupAssignmentPage() {
   );
 }
 
-function GroupAssignmentWorkspace(scope: CourseHeadScope) {
+function GroupAssignmentWorkspace({ onTabChange, scope, tab }: {
+  onTabChange: (tab: AssignmentTab) => void;
+  scope: CourseHeadScope;
+  tab: AssignmentTab;
+}) {
   const [filter, setFilter] = useState<HeadGroupFilter>("ALL");
   // One instructor from the quota table: the groups they supervise, or those that registered them.
   const [instructor, setInstructor] = useState<{ load: InstructorGroupLoad; registered: boolean } | null>(null);
@@ -129,6 +142,9 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   });
   const { fetchNextPage, hasNextPage, isFetchNextPageError, isFetchingNextPage, isPlaceholderData } = groupsQuery;
   const quotas = quotasQuery.data?.data;
+  // The list its tab starts with, so the count costs no extra request.
+  const ungroupedCount = useUngroupedCourseStudents({ ...scope, includeWithoutClass: false })
+    .data?.pages.at(-1)?.data.totalElements ?? 0;
   const pages = groupsQuery.data?.pages;
   const total = pages?.at(-1)?.data.totalElements ?? 0;
   // A group can move to a later page while the list loads; show it once.
@@ -173,118 +189,127 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
   function showGroupsOf(load: InstructorGroupLoad, registered: boolean) {
     setFilter("ALL");
     setInstructor({ load, registered });
-    scrollToGroups();
+    openGroupsTab();
   }
 
-  function scrollToGroups() {
-    document.getElementById(GROUPS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  function openGroupsTab() {
+    onTabChange("groups");
+    document.getElementById(TABS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
     <>
-      <RegistrationWindowCard {...scope} />
+      <AssignmentTabs onChange={onTabChange} tab={tab} ungroupedCount={ungroupedCount} />
 
-      {quotasQuery.isLoading ? (
-        <LoadingState title="Loading instructors" />
-      ) : quotas ? (
-        <GroupQuotaCard
-          onShowGroups={(load) => showGroupsOf(load, false)}
-          onShowRegistrations={(load) => showGroupsOf(load, true)}
-          quotas={quotas}
-        />
-      ) : (
-        <EmptyState description={errorMessage(quotasQuery.error)} title="Unable to load the quotas" />
-      )}
-
-      <UngroupedStudentsCard
-        {...scope}
-        onGroupCreated={() => {
-          setSearch("");
-          chooseFilter("UNASSIGNED");
-          scrollToGroups();
-        }}
-      />
-
-      <Card className="scroll-mt-4" id={GROUPS_ID}>
-        <CardHeader
-          description="Open a group to choose its instructor, see its members with their FAP lecturers, or take a member out."
-          title="Groups"
-        />
-        <CardContent className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <TextInput
-              aria-label="Search groups"
-              fieldClassName="min-w-[200px] flex-1"
-              icon={<Search size={16} />}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Group, project, student, FAP class or lecturer..."
-              shellClassName="h-10!"
-              value={search}
-            />
-            <div aria-label="Filter groups" className="flex flex-wrap gap-1" role="group">
-              {filters.map((option) => (
-                <Button
-                  aria-pressed={filter === option.value && !instructor}
-                  key={option.value}
-                  onClick={() => chooseFilter(option.value)}
-                  size="sm"
-                  variant={filter === option.value && !instructor ? "primary" : "secondary"}
-                >
-                  {option.label}
-                </Button>
-              ))}
-              {instructor && (
-                <Button
-                  aria-label={`Stop showing only groups ${instructor.registered ? "that registered" : "of"} ${instructor.load.instructorCode}`}
-                  icon={<X size={14} />}
-                  onClick={() => chooseFilter("ALL")}
-                  size="sm"
-                >
-                  {instructor.registered ? "Registered " : ""}{instructor.load.instructorCode}
-                </Button>
-              )}
+      {/* Every panel stays mounted, so changing tabs keeps the search, chosen students and unsaved quotas. */}
+      <AssignmentPanel active={tab} tab="groups">
+        <Card>
+          <CardHeader
+            description="Open a group to choose its instructor, see its members with their FAP lecturers, or take a member out."
+            title="Groups"
+          />
+          <CardContent className="grid gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <TextInput
+                aria-label="Search groups"
+                fieldClassName="min-w-[200px] flex-1"
+                icon={<Search size={16} />}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Group, project, student, FAP class or lecturer..."
+                shellClassName="h-10!"
+                value={search}
+              />
+              <div aria-label="Filter groups" className="flex flex-wrap gap-1" role="group">
+                {filters.map((option) => (
+                  <Button
+                    aria-pressed={filter === option.value && !instructor}
+                    key={option.value}
+                    onClick={() => chooseFilter(option.value)}
+                    size="sm"
+                    variant={filter === option.value && !instructor ? "primary" : "secondary"}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+                {instructor && (
+                  <Button
+                    aria-label={`Stop showing only groups ${instructor.registered ? "that registered" : "of"} ${instructor.load.instructorCode}`}
+                    icon={<X size={14} />}
+                    onClick={() => chooseFilter("ALL")}
+                    size="sm"
+                  >
+                    {instructor.registered ? "Registered " : ""}{instructor.load.instructorCode}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
 
-          {groupsQuery.isLoading ? (
-            <LoadingState className="min-h-48" title="Loading groups" />
-          ) : groupsQuery.isError && groups.length === 0 ? (
-            <EmptyState description={errorMessage(groupsQuery.error)} title="Unable to load the groups" />
-          ) : groups.length === 0 ? (
-            <EmptyState
-              description={
-                filter === "UNASSIGNED" && !debouncedSearch
-                  ? "Every group has an instructor."
-                  : filter === "OVER_QUOTA" && !debouncedSearch
-                    ? "No instructor supervises more groups than their quota."
-                    : filter === "NOT_PREFERRED" && !debouncedSearch
-                      ? "No group has an instructor other than the one it registered."
-                      : "Try another search or filter."
-              }
-              icon={<Users size={22} />}
-              title="No groups here"
-            />
-          ) : (
-            <div className="grid gap-2">
-              <p className="m-0 text-sm text-muted">{total} {total === 1 ? "group" : "groups"}</p>
-              <GroupTable groups={groups} onOpen={setOpenGroup} />
-              <div aria-hidden="true" className="h-px" ref={listEndRef} />
-              {isFetchingNextPage && (
-                <p aria-live="polite" className="m-0 flex min-h-10 items-center justify-center gap-2 text-sm text-muted">
-                  <LoaderCircle className="animate-spin" size={16} />
-                  Loading more groups...
-                </p>
-              )}
-              {isFetchNextPageError && (
-                <div className="grid justify-items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-center">
-                  <p className="m-0 text-sm text-red-700">{errorMessage(groupsQuery.error)}</p>
-                  <Button onClick={() => void fetchNextPage()} size="sm" variant="secondary">Retry</Button>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            {groupsQuery.isLoading ? (
+              <LoadingState className="min-h-48" title="Loading groups" />
+            ) : groupsQuery.isError && groups.length === 0 ? (
+              <EmptyState description={errorMessage(groupsQuery.error)} title="Unable to load the groups" />
+            ) : groups.length === 0 ? (
+              <EmptyState
+                description={
+                  filter === "UNASSIGNED" && !debouncedSearch
+                    ? "Every group has an instructor."
+                    : filter === "OVER_QUOTA" && !debouncedSearch
+                      ? "No instructor supervises more groups than their quota."
+                      : filter === "NOT_PREFERRED" && !debouncedSearch
+                        ? "No group has an instructor other than the one it registered."
+                        : "Try another search or filter."
+                }
+                icon={<Users size={22} />}
+                title="No groups here"
+              />
+            ) : (
+              <div className="grid gap-2">
+                <p className="m-0 text-sm text-muted">{total} {total === 1 ? "group" : "groups"}</p>
+                <GroupTable groups={groups} onOpen={setOpenGroup} />
+                <div aria-hidden="true" className="h-px" ref={listEndRef} />
+                {isFetchingNextPage && (
+                  <p aria-live="polite" className="m-0 flex min-h-10 items-center justify-center gap-2 text-sm text-muted">
+                    <LoaderCircle className="animate-spin" size={16} />
+                    Loading more groups...
+                  </p>
+                )}
+                {isFetchNextPageError && (
+                  <div className="grid justify-items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-center">
+                    <p className="m-0 text-sm text-red-700">{errorMessage(groupsQuery.error)}</p>
+                    <Button onClick={() => void fetchNextPage()} size="sm" variant="secondary">Retry</Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </AssignmentPanel>
+
+      <AssignmentPanel active={tab} tab="ungrouped">
+        <UngroupedStudentsCard
+          {...scope}
+          onGroupCreated={() => {
+            setSearch("");
+            chooseFilter("UNASSIGNED");
+            openGroupsTab();
+          }}
+        />
+      </AssignmentPanel>
+
+      <AssignmentPanel active={tab} tab="settings">
+        {quotasQuery.isLoading ? (
+          <LoadingState title="Loading instructors" />
+        ) : quotas ? (
+          <GroupQuotaCard
+            onShowGroups={(load) => showGroupsOf(load, false)}
+            onShowRegistrations={(load) => showGroupsOf(load, true)}
+            quotas={quotas}
+          />
+        ) : (
+          <EmptyState description={errorMessage(quotasQuery.error)} title="Unable to load the quotas" />
+        )}
+        <RegistrationWindowCard {...scope} />
+      </AssignmentPanel>
 
       {openGroup && (
         <HeadGroupDialog
@@ -295,6 +320,80 @@ function GroupAssignmentWorkspace(scope: CourseHeadScope) {
         />
       )}
     </>
+  );
+}
+
+function AssignmentTabs({ onChange, tab, ungroupedCount }: {
+  onChange: (tab: AssignmentTab) => void;
+  tab: AssignmentTab;
+  ungroupedCount: number;
+}) {
+  const tabs: Array<{ count?: number; icon: ReactNode; id: AssignmentTab; label: string; shortLabel?: string }> = [
+    { icon: <Users size={16} />, id: "groups", label: "Groups" },
+    {
+      count: ungroupedCount,
+      icon: <UserPlus size={16} />,
+      id: "ungrouped",
+      label: "Students without a group",
+      shortLabel: "No group",
+    },
+    {
+      icon: <SlidersHorizontal size={16} />,
+      id: "settings",
+      label: "Quotas & registration",
+      shortLabel: "Quotas",
+    },
+  ];
+  return (
+    <div
+      aria-label="Group assignment sections"
+      className="flex w-fit max-w-full scroll-mt-20 items-center gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-surface p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-[480px]:w-full"
+      id={TABS_ID}
+      role="tablist"
+    >
+      {tabs.map(({ count = 0, icon, id, label, shortLabel }) => (
+        <button
+          aria-controls={panelId(id)}
+          aria-selected={tab === id}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-[background,color,box-shadow]",
+            tab === id ? "bg-background text-foreground shadow-sm" : "text-muted hover:bg-background/70 hover:text-foreground",
+          )}
+          id={`${panelId(id)}-tab`}
+          key={id}
+          onClick={() => onChange(id)}
+          role="tab"
+          type="button"
+        >
+          <span className="inline-flex max-[480px]:hidden">{icon}</span>
+          {shortLabel ? (
+            <>
+              <span className="max-[480px]:sr-only">{label}</span>
+              <span aria-hidden="true" className="min-[481px]:hidden">{shortLabel}</span>
+            </>
+          ) : label}
+          {count > 0 && <Badge tone="warning">{count}</Badge>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AssignmentPanel({ active, children, tab }: {
+  active: AssignmentTab;
+  children: ReactNode;
+  tab: AssignmentTab;
+}) {
+  return (
+    <div
+      aria-labelledby={`${panelId(tab)}-tab`}
+      className="grid min-w-0 gap-6"
+      hidden={active !== tab}
+      id={panelId(tab)}
+      role="tabpanel"
+    >
+      {children}
+    </div>
   );
 }
 

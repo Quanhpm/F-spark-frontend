@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { MAX_GROUP_MEMBERS } from "@/modules/groups";
-import { Badge, Button, Card, CardContent, CardHeader, EmptyState, LoadingState, TextInput } from "@/shared/components";
+import { Button, Card, CardContent, CardHeader, EmptyState, LoadingState, TextInput } from "@/shared/components";
 import { ApiError, cn } from "@/shared/lib";
 
 import { useUngroupedCourseStudents } from "../hooks";
@@ -52,9 +52,6 @@ export function UngroupedStudentsCard({ onGroupCreated, ...scope }: CourseHeadSc
   return (
     <Card>
       <CardHeader
-        actions={query.isSuccess && !debouncedSearch && !includeWithoutClass
-          ? <Badge tone={total > 0 ? "warning" : "success"}>{total}</Badge>
-          : undefined}
         description="Choose students to put into a new group or one with room left. They join at once and are notified, even while groups are locked."
         title="Students without a group"
       />
@@ -184,7 +181,7 @@ export function UngroupedStudentsCard({ onGroupCreated, ...scope }: CourseHeadSc
           {...scope}
           onClose={() => setDialog(null)}
           onCreated={(group) => {
-            finish(`Group ${group.groupNo}. ${group.name} was created. Choose its instructor in the list below.`);
+            finish(`Group ${group.groupNo}. ${group.name} was created. Choose its instructor in the list.`);
             onGroupCreated();
           }}
           students={chosen}
