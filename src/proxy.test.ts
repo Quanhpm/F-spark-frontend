@@ -55,7 +55,7 @@ describe("route protection proxy", () => {
   });
 
   it("lets public pages through without a sign-in", () => {
-    for (const path of ["/", "/login", "/administrator-help"]) {
+    for (const path of ["/", "/login", "/about", "/privacy", "/administrator-help"]) {
       const response = proxy(new NextRequest(`https://startup.f-spark.vn${path}`));
       expect(response.status).toBe(200);
     }

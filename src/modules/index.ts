@@ -5,6 +5,7 @@ import { DASHBOARDS_MODULE } from "./dashboards";
 import { GRADING_MODULE } from "./grading";
 import { GROUPS_MODULE } from "./groups";
 import { IMPORTS_MODULE } from "./imports";
+import { LEGAL_MODULE } from "./legal";
 import { MENTORING_MODULE } from "./mentoring";
 import { OUTCOMES_MODULE } from "./outcomes";
 import { PROBLEMS_MODULE } from "./problems";
@@ -24,4 +25,5 @@ export const MODULES = [
   MENTORING_MODULE,
   GRADING_MODULE,
   DASHBOARDS_MODULE,
+  LEGAL_MODULE,
 ] as const;
