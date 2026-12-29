@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { PRIVACY_CONTACT_EMAIL, PRIVACY_POLICY_UPDATED } from "../constants";
 import { FactList } from "./fact-list";
+import { PrivacyIllustration } from "./illustrations";
 import { PageContents } from "./page-contents";
 import { PublicPage } from "./public-page";
 
@@ -145,6 +146,7 @@ export function PrivacyPolicyPage() {
       description="This policy explains what personal data F-Spark collects, why, who can see it and what you can ask for. F-Spark is the project workspace for the EXE101 and EXE201 courses at FPT University."
       highlights={highlights}
       highlightsLabel="In short"
+      illustration={<PrivacyIllustration />}
       note={`Last updated ${PRIVACY_POLICY_UPDATED}`}
       title="Privacy Policy"
     >

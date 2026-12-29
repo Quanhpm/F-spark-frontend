@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { FactList } from "./fact-list";
+import { JourneyIllustration } from "./illustrations";
 import { PublicPage } from "./public-page";
 
 const audiences = [
@@ -55,6 +56,7 @@ export function AboutPage() {
       description="F-Spark is the project workspace for the EXE101 and EXE201 entrepreneurship courses at FPT University. Student groups, mentors and instructors use it to run a project from the first problem to the final grade."
       highlights={audiences}
       highlightsLabel="Who uses F-Spark"
+      illustration={<JourneyIllustration />}
       title="F-Spark"
     >
       <div className="grid gap-14 sm:gap-20">

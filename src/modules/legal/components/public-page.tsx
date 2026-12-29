@@ -13,6 +13,7 @@ type PublicPageProps = Readonly<{
   /** Short statements under the introduction, for people who read nothing else. */
   highlights: ReadonlyArray<{ text: string; title: string }>;
   highlightsLabel: string;
+  illustration: ReactNode;
   note?: ReactNode;
   title: string;
 }>;
@@ -23,6 +24,7 @@ export function PublicPage({
   description,
   highlights,
   highlightsLabel,
+  illustration,
   note,
   title,
 }: PublicPageProps) {
@@ -48,16 +50,21 @@ export function PublicPage({
             aria-hidden="true"
             className="absolute inset-0 [background-image:linear-gradient(rgba(240,84,35,0.09)_1px,transparent_1px),linear-gradient(90deg,rgba(240,84,35,0.09)_1px,transparent_1px)] [background-size:35px_35px] [mask-image:linear-gradient(to_left,#000,transparent_70%)]"
           />
-          <div className={`${containerClassName} relative pt-12 pb-10 sm:pt-20 sm:pb-14`}>
-            <h1 className="m-0 text-[40px] leading-[1.05] font-bold tracking-[-0.02em] text-balance sm:text-6xl">
-              {title}
-            </h1>
-            <p className="mt-5 mb-0 max-w-[58ch] text-base leading-relaxed text-foreground/80 sm:text-lg">
-              {description}
-            </p>
-            {note && <p className="mt-4 mb-0 text-sm text-foreground/70">{note}</p>}
+          <div className={`${containerClassName} relative pt-10 pb-10 sm:pt-14 sm:pb-14`}>
+            <div className="grid items-center gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+              <div>
+                <h1 className="m-0 text-[40px] leading-[1.05] font-bold tracking-[-0.02em] text-balance sm:text-6xl">
+                  {title}
+                </h1>
+                <p className="mt-5 mb-0 max-w-[58ch] text-base leading-relaxed text-foreground/80 sm:text-lg">
+                  {description}
+                </p>
+                {note && <p className="mt-4 mb-0 text-sm text-foreground/70">{note}</p>}
+              </div>
+              <div className="mx-auto w-full max-w-[320px] md:max-w-none">{illustration}</div>
+            </div>
 
-            <section aria-label={highlightsLabel} className="mt-10 sm:mt-14">
+            <section aria-label={highlightsLabel} className="mt-10 sm:mt-12">
               <ul className="m-0 grid list-none gap-x-8 gap-y-6 p-0 sm:grid-cols-2 lg:grid-cols-4">
                 {highlights.map((item) => (
                   <li className="border-t-2 border-foreground pt-3.5" key={item.title}>
