@@ -345,36 +345,38 @@ function AssignmentTabs({ onChange, tab, ungroupedCount }: {
     },
   ];
   return (
-    <div
-      aria-label="Group assignment sections"
-      className="flex w-fit max-w-full scroll-mt-20 items-center gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-surface p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-[480px]:w-full"
-      id={TABS_ID}
-      role="tablist"
-    >
-      {tabs.map(({ count = 0, icon, id, label, shortLabel }) => (
-        <button
-          aria-controls={panelId(id)}
-          aria-selected={tab === id}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-[background,color,box-shadow]",
-            tab === id ? "bg-background text-foreground shadow-sm" : "text-muted hover:bg-background/70 hover:text-foreground",
-          )}
-          id={`${panelId(id)}-tab`}
-          key={id}
-          onClick={() => onChange(id)}
-          role="tab"
-          type="button"
-        >
-          <span className="inline-flex max-[480px]:hidden">{icon}</span>
-          {shortLabel ? (
-            <>
-              <span className="max-[480px]:sr-only">{label}</span>
-              <span aria-hidden="true" className="min-[481px]:hidden">{shortLabel}</span>
-            </>
-          ) : label}
-          {count > 0 && <Badge tone="warning">{count}</Badge>}
-        </button>
-      ))}
+    // Sized by the room beside the sidebar, not by the screen: short names when the full ones do not fit.
+    <div className="@container min-w-0 scroll-mt-20" id={TABS_ID}>
+      <div
+        aria-label="Group assignment sections"
+        className="flex w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-surface p-1 [scrollbar-width:none] @min-[620px]:w-fit [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+      >
+        {tabs.map(({ count = 0, icon, id, label, shortLabel }) => (
+          <button
+            aria-controls={panelId(id)}
+            aria-selected={tab === id}
+            className={cn(
+              "inline-flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold whitespace-nowrap transition-[background,color,box-shadow] @min-[620px]:flex-none @min-[620px]:px-3",
+              tab === id ? "bg-background text-foreground shadow-sm" : "text-muted hover:bg-background/70 hover:text-foreground",
+            )}
+            id={`${panelId(id)}-tab`}
+            key={id}
+            onClick={() => onChange(id)}
+            role="tab"
+            type="button"
+          >
+            <span className="hidden @min-[400px]:inline-flex">{icon}</span>
+            {shortLabel ? (
+              <>
+                <span className="@max-[620px]:sr-only">{label}</span>
+                <span aria-hidden="true" className="@min-[620px]:hidden">{shortLabel}</span>
+              </>
+            ) : label}
+            {count > 0 && <Badge tone="warning">{count}</Badge>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
