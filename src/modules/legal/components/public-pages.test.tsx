@@ -20,7 +20,7 @@ describe("public pages", () => {
 
     const google = within(screen.getByRole("region", { name: "Google user data" }));
     expect(google.getByText("calendar.events")).toBeInTheDocument();
-    for (const label of ["What we do with it:", "What we store:", "Who sees it:"]) {
+    for (const label of ["What we do with it", "What we store", "Who sees it"]) {
       expect(google.getByText(label)).toBeInTheDocument();
     }
     expect(google.getByRole("heading", { name: "Disconnecting" })).toBeInTheDocument();
@@ -28,5 +28,19 @@ describe("public pages", () => {
     expect(
       google.getByRole("link", { name: "Google API Services User Data Policy" }),
     ).toHaveAttribute("href", "https://developers.google.com/terms/api-services-user-data-policy");
+  });
+
+  it("links every section from the contents list", () => {
+    const { container } = render(<PrivacyPolicyPage />);
+
+    const contents = within(screen.getByRole("navigation", { name: "On this page" }));
+    const links = contents.getAllByRole("link");
+    expect(links).toHaveLength(10);
+    for (const link of links) {
+      const section = container.querySelector(link.getAttribute("href") ?? "");
+      expect(within(section as HTMLElement).getByRole("heading", { level: 2 })).toHaveTextContent(
+        link.textContent ?? "",
+      );
+    }
   });
 });
